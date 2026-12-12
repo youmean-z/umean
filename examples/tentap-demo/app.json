@@ -31,7 +31,8 @@
           "photosPermission": "插入笔记图片需要访问相册。",
           "cameraPermission": "拍照插入笔记需要使用相机。"
         }
-      ]
+      ],
+      "expo-status-bar"
     ]
   }
 }
