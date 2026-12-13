@@ -1,8 +1,9 @@
 import { BridgeExtension } from '@10play/tentap-editor';
 import { Extension, type Editor } from '@tiptap/core';
-import { BlockMath, InlineMath } from '@tiptap/extension-mathematics';
+import { InlineMath } from '@tiptap/extension-mathematics';
 import { NodeSelection, Plugin } from '@tiptap/pm/state';
 
+import { BlockMathWithNodeView } from '../../core/extensions/blockMathNodeView';
 import { InlineMathUnwrap } from '../../core/extensions/inlineMathUnwrap';
 import {
   applyMathLatex,
@@ -26,41 +27,16 @@ type MathBridgeMessage = {
   payload: ApplyMathPayload;
 };
 
+/** 行内公式最小样式；块公式 NodeView 主题见 umean/styles/rich.css */
 const mathBridgeCSS = `
-  .tiptap-mathematics-render {
-    cursor: pointer;
-  }
-
   .tiptap-mathematics-render[data-type="inline-math"] {
+    cursor: pointer;
     padding: 0 0.2em;
     border-radius: 0.2em;
     background: rgba(148, 163, 184, 0.16);
   }
 
-  .tiptap-mathematics-render[data-type="block-math"] {
-    display: block;
-    box-sizing: border-box;
-    min-height: 64px;
-    margin: 0.75rem 0;
-    padding: 0.85rem 0.75rem;
-    overflow-x: auto;
-    text-align: center;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 0.5rem;
-  }
-
-  .tiptap-mathematics-render[data-type="block-math"] .katex-display {
-    margin: 0;
-  }
-
-  .tiptap-mathematics-render.ProseMirror-selectednode {
-    outline: 2px solid #68cef8;
-    outline-offset: 2px;
-  }
-
-  .inline-math-error,
-  .block-math-error {
+  .inline-math-error {
     color: #dc2626;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 0.875rem;
@@ -88,6 +64,7 @@ const MathTapSelect = Extension.create({
                 NodeSelection.create(view.state.doc, nodePos),
               ),
             );
+            view.focus();
             return true;
           },
         },
@@ -133,7 +110,7 @@ function readMathLatex(editor: Editor, kind: MathKind | null): string {
 }
 
 /**
- * 行内 / 块级公式。手机在栏内填 LaTeX，不挂 Web 源码工具栏。
+ * 行内 / 块级公式。块级与 PC 共用 BlockMathWithNodeView 顶栏。
  */
 export const MathBridge = new BridgeExtension({
   forceName: 'mathBridge',
@@ -141,7 +118,7 @@ export const MathBridge = new BridgeExtension({
     katexOptions: { throwOnError: false },
   }),
   tiptapExtensionDeps: [
-    BlockMath.configure({
+    BlockMathWithNodeView.configure({
       katexOptions: { throwOnError: false, displayMode: true },
     }),
     InlineMathUnwrap,

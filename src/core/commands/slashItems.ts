@@ -109,6 +109,13 @@ export function buildDefaultSlashItems(
       group: 'insert',
     },
     {
+      id: 'insertMermaid',
+      action: 'insertMermaid',
+      title: messages.slashMermaid,
+      keywords: ['mermaid', 'flowchart', '流程', '图表', 'diagram'],
+      group: 'insert',
+    },
+    {
       id: 'setHorizontalRule',
       action: 'setHorizontalRule',
       title: messages.slashHorizontalRule,
@@ -165,6 +172,9 @@ export function getDefaultSlashItems(
       return false;
     }
     if (item.action === 'insertCallout' && !editor.schema.nodes.callout) {
+      return false;
+    }
+    if (item.action === 'insertMermaid' && !editor.schema.nodes.codeBlock) {
       return false;
     }
     return true;

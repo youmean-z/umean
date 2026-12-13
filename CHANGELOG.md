@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+## 0.4.0
+
+Lists, plain containers, and table editing. Blockquotes, callouts, table cells, and list items now hold paragraphs and lists only.
+
+### Changed
+
+- Blockquote, callout, and table cell content is `(paragraph | list)+`. A list item starts with a paragraph and may only continue with paragraphs or nested lists. Slash and insert commands refuse a block that does not fit, instead of splitting the container. Notes that already nest a code block, table, image, or math inside those containers may not match the new schema.
+- `toggleBulletList` / `toggleOrderedList` / `toggleTaskList`: when the caret is already in a list, the command nests that list kind instead of converting the current list. Enter and Backspace share one path on desktop keys and mobile `beforeinput`: a non-empty item splits a sibling; an empty item lifts one level; an empty top-level item becomes a paragraph.
+- TenTap list bridges use the same plain list nodes. `isBulletListActive` / `isOrderedListActive` / `isTaskListActive` follow the nearest list only.
+- Code block: Backspace on an empty block unwraps it; Backspace at the start of a non-empty block does not. Enter inserts a newline.
+- Block math: an empty block opens in source; Backspace at the start of empty source deletes the block. Arrow keys move into and out of the block.
+- Mermaid: after the user opens source, leaving the caret or blurring the editor returns to the chart. Arrowing into a preview opens source first. `tentapMermaidPreview` is folded into `CodeBlockToolbar`; the old export remains as an empty shell.
+- A trailing paragraph is restored after an image, table, horizontal rule, or block math. Clicking the gap between blocks, or the space under the last block, places the caret.
+- Slash includes Mermaid. While the menu is open, Enter confirms the highlighted item (including mobile `beforeinput`) and does not insert an extra paragraph. Items that do not fit the current container are hidden.
+
+### Added
+
+- Web: right-click a table cell to insert or delete rows and columns, align the cell, center the row, center the column, or delete the table. Readonly and non-table content do not intercept the menu.
+- Actions: `addRowBefore`, `addRowAfter`, `addColumnBefore`, `addColumnAfter`, `deleteRow`, `deleteColumn`, `deleteTable`, `setCellAlign`, `setRowAlign`, `setColumnAlign` (`{ align: 'left' | 'center' | 'right' }`), and `insertMermaid`.
+- Mobile: while the caret is in a table, the plain bar keeps formatting and a 「表」 button opens the same table actions.
+- `TableBridge`: insert a row or column before the current cell, plus `setRowAlign` / `setColumnAlign`. The bundled editor HTML includes these messages.
+- `umean/tentap/toolbar` exports `UmeanTenTapToolbar` as source (not bundled into `dist`). `react` and `react-native` are optional peers. `tentap-demo` uses this bar.
+
 ## 0.3.2
 
 ### Fixed

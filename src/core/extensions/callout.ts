@@ -1,6 +1,7 @@
 import { Node, mergeAttributes } from '@tiptap/core';
 
 import { ZH_CN, type UmeanMessages } from '../i18n';
+import { PLAIN_BLOCK_CONTENT } from './plainBlockContent';
 
 export const CALLOUT_TYPES = ['info', 'tip', 'warning', 'danger'] as const;
 export type CalloutType = (typeof CALLOUT_TYPES)[number];
@@ -68,7 +69,7 @@ export const Callout = Node.create<CalloutOptions>({
 
   group: 'block',
 
-  content: 'block+',
+  content: PLAIN_BLOCK_CONTENT,
 
   defining: true,
 

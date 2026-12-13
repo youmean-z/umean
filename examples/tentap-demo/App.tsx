@@ -1,23 +1,29 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Keyboard,
-  LayoutAnimation,
+  Modal,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   View,
   type KeyboardEvent,
-  type LayoutChangeEvent,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { RichText, useEditorBridge, type EditorBridge } from '@10play/tentap-editor';
 
 import { createTenTapBridges } from '../../src/tentap/createTenTapBridges';
+import {
+  UmeanTenTapToolbar,
+  buildToolbarTheme,
+} from '../../src/tentap/toolbar';
 import { editorHtml } from '../../tentap/editor-web/build/editorHtml';
-import { FormatToolbar } from './FormatToolbar';
+import {
+  pickLibraryImageAsDataUri,
+  takeCameraImageAsDataUri,
+} from './pickLibraryImage';
 
 const TOOLBAR_HEIGHT = 44;
-/** 光标与工具栏之间再留一段，避免贴在栏/键盘上 */
 const CARET_GAP = 48;
 
 const initialContent = `
@@ -29,30 +35,39 @@ type EditorWithScroll = EditorBridge & {
   updateScrollThresholdAndMargin?: (bottom: number) => void;
 };
 
-function useKeyboardHeight() {
-  const [height, setHeight] = useState(0);
+type ImageCapableEditor = EditorBridge & {
+  setImage?: (src: string) => void;
+};
+
+type KeyboardLiftState = {
+  height: number;
+  durationMs: number;
+};
+
+/** 与 umean-note editorKeyboardScroll 一致 */
+function useKeyboardHeight(): KeyboardLiftState {
+  const [state, setState] = useState<KeyboardLiftState>({
+    height: 0,
+    durationMs: 250,
+  });
 
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
 
-    const animateIos = (event: KeyboardEvent) => {
-      if (Platform.OS !== 'ios') {
-        return;
-      }
-      LayoutAnimation.configureNext({
-        duration: event.duration || 250,
-        update: { type: LayoutAnimation.Types.keyboard },
-      });
-    };
-
     const show = Keyboard.addListener(showEvent, (event: KeyboardEvent) => {
-      animateIos(event);
-      setHeight(Math.max(0, Math.round(event.endCoordinates.height)));
+      setState({
+        height: Math.max(0, Math.round(event.endCoordinates.height)),
+        durationMs:
+          event.duration && event.duration > 0 ? event.duration : 250,
+      });
     });
     const hide = Keyboard.addListener(hideEvent, (event: KeyboardEvent) => {
-      animateIos(event);
-      setHeight(0);
+      setState({
+        height: 0,
+        durationMs:
+          event.duration && event.duration > 0 ? event.duration : 250,
+      });
     });
 
     return () => {
@@ -61,74 +76,128 @@ function useKeyboardHeight() {
     };
   }, []);
 
-  return height;
+  return state;
 }
 
-function syncWebViewCaretInset(
-  editor: EditorWithScroll,
-  visibleHeight: number,
+/** 与 note 相同：iOS 贴键盘顶，Android 窗口已抬则贴底 */
+function toolbarBottomOffset(keyboardHeight: number): number {
+  if (keyboardHeight <= 0) {
+    return 0;
+  }
+  return Platform.OS === 'ios' ? keyboardHeight : 0;
+}
+
+function overlayInset(keyboardHeight: number): number {
+  return Platform.OS === 'ios'
+    ? keyboardHeight + TOOLBAR_HEIGHT + CARET_GAP
+    : TOOLBAR_HEIGHT + CARET_GAP;
+}
+
+/** 与 note hardRevealCaretSmooth 相同思路 */
+function hardRevealCaretSmooth(
+  editor: EditorBridge,
+  keyboardHeight: number,
   keyboardUp: boolean,
+  durationMs = 250,
 ) {
-  const cssH = Math.round(visibleHeight);
-  const gap = keyboardUp ? CARET_GAP : 0;
-  editor.webviewRef.current?.injectJavaScript(`
+  const scrollEditor = editor as EditorWithScroll;
+  if (!keyboardUp) {
+    scrollEditor.updateScrollThresholdAndMargin?.(0);
+    return;
+  }
+
+  const gap = overlayInset(keyboardHeight);
+  const duration = Math.max(180, Math.min(durationMs, 400));
+  scrollEditor.updateScrollThresholdAndMargin?.(gap);
+
+  scrollEditor.webviewRef.current?.injectJavaScript(`
     (function () {
-      var keyboardUp = ${keyboardUp ? 'true' : 'false'};
-      var cssH = ${cssH};
       var gap = ${gap};
-      var html = document.documentElement;
-      var body = document.body;
-      var root = document.getElementById('root');
+      var duration = ${duration};
       var scroller = document.querySelector('#root > div');
-      var pm = document.querySelector('.ProseMirror');
+      var sel = window.getSelection && window.getSelection();
+      if (!scroller || !sel || sel.rangeCount === 0) return;
 
-      function clampScroll(el) {
-        if (!el) return;
-        if (el.scrollHeight <= el.clientHeight + 2) {
-          el.scrollTop = 0;
-        } else {
-          var max = Math.max(0, el.scrollHeight - el.clientHeight);
-          if (el.scrollTop > max) el.scrollTop = max;
+      function caretBottom(range) {
+        var rects = range.getClientRects();
+        if (rects && rects.length > 0) {
+          var last = rects[rects.length - 1];
+          if (last && last.height > 0) return last.bottom;
         }
+        var box = range.getBoundingClientRect();
+        if (box && box.height > 0) return box.bottom;
+        try {
+          var marker = document.createElement('span');
+          marker.textContent = '\\u200b';
+          marker.style.cssText =
+            'display:inline-block;width:0;height:1em;padding:0;margin:0;border:0;';
+          var clone = range.cloneRange();
+          clone.collapse(true);
+          clone.insertNode(marker);
+          var m = marker.getBoundingClientRect();
+          var bottom = m.bottom;
+          var parent = marker.parentNode;
+          if (parent) {
+            parent.removeChild(marker);
+            if (parent.normalize) parent.normalize();
+          }
+          if (bottom > 0) return bottom;
+        } catch (e) {}
+        return null;
       }
 
-      if (!keyboardUp) {
-        html.style.height = '';
-        body.style.height = '';
-        if (root) root.style.height = '';
-        if (scroller) {
-          scroller.style.height = '';
-          scroller.style.boxSizing = '';
-          scroller.style.paddingBottom = '';
-        }
-        if (pm) pm.style.paddingBottom = '';
-        clampScroll(scroller);
-        return;
+      var bottom = caretBottom(sel.getRangeAt(0));
+      if (bottom == null) return;
+
+      var scRect = scroller.getBoundingClientRect();
+      var limit = scRect.bottom - gap;
+      var delta = bottom - limit;
+      if (delta <= 1) return;
+
+      var from = scroller.scrollTop;
+      var to = from + delta;
+
+      if (typeof scroller.scrollTo === 'function') {
+        try {
+          scroller.scrollTo({ top: to, behavior: 'smooth' });
+          return;
+        } catch (e) {}
       }
 
-      if (cssH > 0) {
-        var px = cssH + 'px';
-        html.style.height = px;
-        body.style.height = px;
-        if (root) root.style.height = px;
-        if (scroller) {
-          scroller.style.height = px;
-          scroller.style.boxSizing = 'border-box';
-          scroller.style.paddingBottom = gap + 'px';
-        }
+      var start = performance.now();
+      function easeOutCubic(t) {
+        return 1 - Math.pow(1 - t, 3);
       }
+      function frame(now) {
+        var t = Math.min(1, (now - start) / duration);
+        scroller.scrollTop = from + (to - from) * easeOutCubic(t);
+        if (t < 1) requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
     })();
     true;
   `);
-  editor.updateScrollThresholdAndMargin?.(gap);
 }
 
+const DEMO_TOOLBAR_COLORS = {
+  panel: '#FFFCF7',
+  muted: '#78716C',
+  line: '#E7E5E4',
+  accent: '#0F766E',
+  accentSoft: '#CCFBF1',
+};
+
 function EditorScreen() {
-  const keyboardHeight = useKeyboardHeight();
-  const [editorHeight, setEditorHeight] = useState(0);
-  const [barHeight, setBarHeight] = useState(TOOLBAR_HEIGHT);
+  const { height: keyboardHeight, durationMs: keyboardDurationMs } =
+    useKeyboardHeight();
+  const keyboardUp = keyboardHeight > 0;
+  const [imageSheetOpen, setImageSheetOpen] = useState(false);
   const bridgeExtensions = useMemo(
     () => createTenTapBridges({ headingPolicy: { mode: 'document' } }),
+    [],
+  );
+  const toolbarTheme = useMemo(
+    () => buildToolbarTheme(DEMO_TOOLBAR_COLORS),
     [],
   );
 
@@ -137,53 +206,122 @@ function EditorScreen() {
     avoidIosKeyboard: false,
     customSource: editorHtml,
     bridgeExtensions,
+    theme: toolbarTheme as never,
     initialContent,
   });
 
-  const onEditorLayout = useCallback((event: LayoutChangeEvent) => {
-    const next = Math.round(event.nativeEvent.layout.height);
-    setEditorHeight((prev) => (prev === next ? prev : next));
-  }, []);
-
-  const keyboardUp = keyboardHeight > 0;
-
   useEffect(() => {
-    const apply = () =>
-      syncWebViewCaretInset(editor as EditorWithScroll, editorHeight, keyboardUp);
-    apply();
-    const t1 = setTimeout(apply, 50);
-    const t2 = setTimeout(apply, 250);
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-    };
-  }, [editor, editorHeight, keyboardUp]);
+    if (!keyboardUp) {
+      hardRevealCaretSmooth(editor, 0, false);
+      return;
+    }
+    const run = () =>
+      hardRevealCaretSmooth(editor, keyboardHeight, true, keyboardDurationMs);
+    run();
+    const t = setTimeout(run, 120);
+    return () => clearTimeout(t);
+  }, [editor, keyboardUp, keyboardHeight, keyboardDurationMs]);
+
+  const insertImageSrc = useCallback(
+    async (src: string) => {
+      const bridge = editor as ImageCapableEditor;
+      let sent = false;
+      for (let i = 0; i < 20; i += 1) {
+        const ready = Boolean(
+          editor.webviewRef.current &&
+            (editor.getEditorState() as { isReady?: boolean }).isReady,
+        );
+        if (ready && typeof bridge.setImage === 'function') {
+          bridge.setImage(src);
+          sent = true;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      if (!sent && typeof bridge.setImage === 'function') {
+        bridge.setImage(src);
+      }
+      editor.focus();
+    },
+    [editor],
+  );
+
+  const handlePickImageSource = async (source: 'camera' | 'library') => {
+    setImageSheetOpen(false);
+    const picked =
+      source === 'camera'
+        ? await takeCameraImageAsDataUri()
+        : await pickLibraryImageAsDataUri();
+    if (!picked) {
+      return;
+    }
+    await insertImageSrc(picked);
+  };
+
+  const toolbarBottom = toolbarBottomOffset(keyboardHeight);
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+    <SafeAreaView
+      style={styles.safe}
+      edges={['top', 'left', 'right', 'bottom']}
+    >
       <View style={styles.header}>
         <Text style={styles.title}>笔记</Text>
       </View>
       <View style={styles.editorColumn}>
-        <View
-          style={[
-            styles.editor,
-            keyboardHeight > 0
-              ? { paddingBottom: keyboardHeight + Math.max(barHeight, TOOLBAR_HEIGHT) }
-              : null,
-          ]}
-        >
-          <View style={styles.editorFill} onLayout={onEditorLayout}>
-            <RichText editor={editor} />
-          </View>
+        <View style={styles.editor}>
+          <RichText editor={editor} />
         </View>
-        <FormatToolbar
-          editor={editor}
-          keyboardHeight={keyboardHeight}
-          headingPolicyMode="document"
-          onBarHeightChange={setBarHeight}
-        />
+
+        {keyboardUp ? (
+          <UmeanTenTapToolbar
+            editor={editor}
+            colors={DEMO_TOOLBAR_COLORS}
+            headingMode="document"
+            bottom={toolbarBottom}
+            onRequestImage={() => setImageSheetOpen(true)}
+          />
+        ) : null}
       </View>
+
+      <Modal
+        visible={imageSheetOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setImageSheetOpen(false)}
+      >
+        <Pressable
+          style={styles.sheetBackdrop}
+          onPress={() => setImageSheetOpen(false)}
+        >
+          <Pressable
+            style={styles.sheet}
+            onPress={(event) => event.stopPropagation()}
+          >
+            <Text style={styles.sheetTitle}>插入图片</Text>
+            <Pressable
+              style={styles.sheetItem}
+              onPress={() => void handlePickImageSource('camera')}
+            >
+              <Text style={styles.sheetItemText}>拍照</Text>
+            </Pressable>
+            <Pressable
+              style={styles.sheetItem}
+              onPress={() => void handlePickImageSource('library')}
+            >
+              <Text style={styles.sheetItemText}>从相册选择</Text>
+            </Pressable>
+            <Pressable
+              style={styles.sheetItem}
+              onPress={() => setImageSheetOpen(false)}
+            >
+              <Text style={[styles.sheetItemText, styles.sheetCancel]}>
+                取消
+              </Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -216,12 +354,43 @@ const styles = StyleSheet.create({
   },
   editorColumn: {
     flex: 1,
+    minHeight: 0,
   },
   editor: {
     flex: 1,
+    minHeight: 0,
     backgroundColor: '#fff',
   },
-  editorFill: {
+  sheetBackdrop: {
     flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(28, 25, 23, 0.35)',
+  },
+  sheet: {
+    maxHeight: '60%',
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    paddingBottom: 24,
+    backgroundColor: DEMO_TOOLBAR_COLORS.panel,
+  },
+  sheetTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    color: '#1C1917',
+  },
+  sheetItem: {
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: DEMO_TOOLBAR_COLORS.line,
+  },
+  sheetItemText: {
+    fontSize: 15,
+    color: '#1C1917',
+  },
+  sheetCancel: {
+    color: DEMO_TOOLBAR_COLORS.muted,
   },
 });

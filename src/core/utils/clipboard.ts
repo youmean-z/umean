@@ -41,6 +41,7 @@ export function focusProseMirrorNodeEnd(
   view: EditorView,
   node: ProseMirrorNode,
   getPos: () => number | undefined,
+  edge: 'start' | 'end' = 'end',
 ): void {
   const pos = getPos();
   if (pos == null) return;
@@ -48,10 +49,11 @@ export function focusProseMirrorNodeEnd(
   const { doc } = view.state;
   const innerFrom = pos + 1;
   const innerTo = pos + node.nodeSize - 1;
+  const target = edge === 'start' ? innerFrom : innerTo;
   const selection =
-    innerTo > innerFrom
-      ? TextSelection.create(doc, innerTo)
-      : TextSelection.near(doc.resolve(innerFrom));
+    innerTo >= innerFrom
+      ? TextSelection.create(doc, target)
+      : TextSelection.near(doc.resolve(Math.min(innerFrom, doc.content.size)));
 
   view.dispatch(view.state.tr.setSelection(selection));
   view.focus();

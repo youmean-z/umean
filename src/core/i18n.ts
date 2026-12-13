@@ -58,6 +58,7 @@ export interface UmeanMessages {
   slashCalloutWarning: string;
   slashCalloutDanger: string;
   slashCodeBlock: string;
+  slashMermaid: string;
   slashHorizontalRule: string;
   slashTable: string;
   slashInlineMath: string;
@@ -85,8 +86,24 @@ export interface UmeanMessages {
   actionToggleBlockquote: string;
   actionInsertCallout: string;
   actionToggleCodeBlock: string;
+  actionInsertMermaid: string;
   actionSetHorizontalRule: string;
   actionInsertTable: string;
+  actionAddRowBefore: string;
+  actionAddRowAfter: string;
+  actionAddColumnBefore: string;
+  actionAddColumnAfter: string;
+  actionDeleteRow: string;
+  actionDeleteColumn: string;
+  actionDeleteTable: string;
+  actionSetCellAlign: string;
+  tableAlignLeft: string;
+  tableAlignCenter: string;
+  tableAlignRight: string;
+  tableAlignRowCenter: string;
+  tableAlignColumnCenter: string;
+  actionSetRowAlign: string;
+  actionSetColumnAlign: string;
   actionInsertImage: string;
   actionInsertInlineMath: string;
   actionInsertBlockMath: string;
@@ -143,6 +160,7 @@ const ZH_CN: UmeanMessages = {
   slashCalloutWarning: '警告块',
   slashCalloutDanger: '危险块',
   slashCodeBlock: '代码块',
+  slashMermaid: '流程图',
   slashHorizontalRule: '分割线',
   slashTable: '表格',
   slashInlineMath: '行内公式',
@@ -169,8 +187,24 @@ const ZH_CN: UmeanMessages = {
   actionToggleBlockquote: '引用',
   actionInsertCallout: '提示块',
   actionToggleCodeBlock: '代码块',
+  actionInsertMermaid: '流程图',
   actionSetHorizontalRule: '分割线',
   actionInsertTable: '表格',
+  actionAddRowBefore: '上方插入行',
+  actionAddRowAfter: '下方插入行',
+  actionAddColumnBefore: '左侧插入列',
+  actionAddColumnAfter: '右侧插入列',
+  actionDeleteRow: '删除当前行',
+  actionDeleteColumn: '删除当前列',
+  actionDeleteTable: '删除表格',
+  actionSetCellAlign: '单元格对齐',
+  tableAlignLeft: '左对齐',
+  tableAlignCenter: '居中',
+  tableAlignRight: '右对齐',
+  tableAlignRowCenter: '整行居中',
+  tableAlignColumnCenter: '整列居中',
+  actionSetRowAlign: '整行对齐',
+  actionSetColumnAlign: '整列对齐',
   actionInsertImage: '图片',
   actionInsertInlineMath: '行内公式',
   actionInsertBlockMath: '块级公式',
@@ -227,6 +261,7 @@ const EN: UmeanMessages = {
   slashCalloutWarning: 'Warning Callout',
   slashCalloutDanger: 'Danger Callout',
   slashCodeBlock: 'Code Block',
+  slashMermaid: 'Flowchart',
   slashHorizontalRule: 'Horizontal Rule',
   slashTable: 'Table',
   slashInlineMath: 'Inline Math',
@@ -253,8 +288,24 @@ const EN: UmeanMessages = {
   actionToggleBlockquote: 'Blockquote',
   actionInsertCallout: 'Callout',
   actionToggleCodeBlock: 'Code Block',
+  actionInsertMermaid: 'Flowchart',
   actionSetHorizontalRule: 'Horizontal Rule',
   actionInsertTable: 'Table',
+  actionAddRowBefore: 'Insert row above',
+  actionAddRowAfter: 'Insert row below',
+  actionAddColumnBefore: 'Insert column left',
+  actionAddColumnAfter: 'Insert column right',
+  actionDeleteRow: 'Delete row',
+  actionDeleteColumn: 'Delete column',
+  actionDeleteTable: 'Delete table',
+  actionSetCellAlign: 'Align cell',
+  tableAlignLeft: 'Align left',
+  tableAlignCenter: 'Align center',
+  tableAlignRight: 'Align right',
+  tableAlignRowCenter: 'Center row',
+  tableAlignColumnCenter: 'Center column',
+  actionSetRowAlign: 'Align row',
+  actionSetColumnAlign: 'Align column',
   actionInsertImage: 'Image',
   actionInsertInlineMath: 'Inline Math',
   actionInsertBlockMath: 'Block Math',
@@ -307,8 +358,19 @@ const ACTION_MESSAGE_KEYS = {
   toggleBlockquote: 'actionToggleBlockquote',
   insertCallout: 'actionInsertCallout',
   toggleCodeBlock: 'actionToggleCodeBlock',
+  insertMermaid: 'actionInsertMermaid',
   setHorizontalRule: 'actionSetHorizontalRule',
   insertTable: 'actionInsertTable',
+  addRowBefore: 'actionAddRowBefore',
+  addRowAfter: 'actionAddRowAfter',
+  addColumnBefore: 'actionAddColumnBefore',
+  addColumnAfter: 'actionAddColumnAfter',
+  deleteRow: 'actionDeleteRow',
+  deleteColumn: 'actionDeleteColumn',
+  deleteTable: 'actionDeleteTable',
+  setCellAlign: 'actionSetCellAlign',
+  setRowAlign: 'actionSetRowAlign',
+  setColumnAlign: 'actionSetColumnAlign',
   insertImage: 'actionInsertImage',
   insertInlineMath: 'actionInsertInlineMath',
   insertBlockMath: 'actionInsertBlockMath',

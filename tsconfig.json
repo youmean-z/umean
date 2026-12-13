@@ -15,5 +15,11 @@
     "forceConsistentCasingInFileNames": true
   },
   "include": ["src/**/*"],
-  "exclude": ["node_modules", "dist", "tentap/editor-web", "src/**/*.test.ts"]
+  "exclude": [
+    "node_modules",
+    "dist",
+    "tentap/editor-web",
+    "src/**/*.test.ts",
+    "src/tentap/toolbar/**"
+  ]
 }

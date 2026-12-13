@@ -44,4 +44,13 @@ describe('createDefaultExtensions', () => {
       'umeanBlockDragHandle',
     );
   });
+
+  it('registers the table context menu on Web only', () => {
+    expect(createDefaultExtensions().map((e) => e.name)).toContain(
+      'tableContextMenu',
+    );
+    expect(createTenTapSupplementalExtensions().map((e) => e.name)).not.toContain(
+      'tableContextMenu',
+    );
+  });
 });

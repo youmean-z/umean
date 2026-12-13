@@ -51,6 +51,8 @@ export const HorizontalRuleBridge = new BridgeExtension({
         type: HorizontalRuleEditorActionType.SetHorizontalRule,
       }),
   }),
-  extendEditorState: () => ({}),
+  extendEditorState: (editor: Editor) => ({
+    isHorizontalRuleActive: editor.isActive('horizontalRule'),
+  }),
   extendCSS: horizontalRuleBridgeCSS,
 });

@@ -11,6 +11,7 @@
 | `umean` / `umean/web` | `createEditor`、`EditorCore` |
 | `umean/core` | 无头转换、扩展、动作 ID、类型 |
 | `umean/tentap` | `createTenTapBridges` |
+| `umean/tentap/toolbar` | `UmeanTenTapToolbar`（源码，需 `react` / `react-native`） |
 | `umean/tentap/editor-html` | WebView HTML 字符串 |
 | `umean/styles/rich.css` | 参考主题（含亮/暗变量） |
 | `umean/styles/rich-minimal.css` | 仅布局，无主题色 |
@@ -100,13 +101,19 @@ core.isActive('toggleBold');
 | `toggleBulletList` / `toggleOrderedList` / `toggleTaskList` / `toggleBlockquote` | — |
 | `insertCallout` | `{ type?: 'info' \| 'tip' \| 'warning' \| 'danger' }` |
 | `toggleCodeBlock` / `setHorizontalRule` | — |
+| `insertMermaid` | — |
 | `insertTable` | `{ rows?, cols?, withHeaderRow? }` |
+| `addRowBefore` / `addRowAfter` / `addColumnBefore` / `addColumnAfter` | — |
+| `deleteRow` / `deleteColumn` / `deleteTable` | — |
+| `setCellAlign` / `setRowAlign` / `setColumnAlign` | `{ align: 'left' \| 'center' \| 'right' }` |
 | `insertImage` | `{ src, alt?, title? }`（无上传钩子时直接插 URL） |
 | `insertInlineMath` / `insertBlockMath` | `{ latex? }` |
 | `setLink` | `{ href, target?, rel?, class? }` |
 | `unsetLink` / `exitLink` | — |
 
 链接另有快捷方法：`setLink(href)`、`unsetLink()`、`exitLink()`、`isLinkActive()`、`getLinkHref()`。链末按 `→` 也会 `exitLink`。
+
+`toggleBulletList` / `toggleOrderedList` / `toggleTaskList`：光标已在列表中时嵌套该种列表，而不是把当前列表换成另一种。引用、Callout、表格单元格只接受段落或列表；列表项以段落开头，后面只能再跟段落或嵌套列表。放不下的块，斜杠不列出，插入命令返回失败。
 
 `onSelectionUpdate` 里的 `isActive` / `can` 与上面相同。
 
@@ -205,10 +212,10 @@ createTenTapBridges({
 
 `headingPolicy` / `codeBlockLanguages` 经 `umeanConfig` bridge 注入 WebView（`bridgeExtensionConfigMap`），与 `createTenTapTiptapOptions` 对齐；只改 RN 侧即可，不必拼 `?mode=`（DEV 仍可用 URL 覆盖 mode）。
 
-WebView 侧用 `createTenTapTiptapOptions()`。默认不挂块拖拽手柄（`blockDragHandle: {}` 才启用）；表格 `resizable: false`，`TableBridge` 提供插入/删表、加减行列、当前格对齐（`setCellAlign`，默认左）。图片由 umean `ImageBridge`（`setImage`）提供：插入后补空段落，光标在图下；手机端主栏「拍 / 图」走系统相机或相册（data URI）。文末若停在图片/表格/分割线/块级公式上会自动再补一段，图后空段回车（含手机 `beforeinput`）也能新起一行。分割线用 `HorizontalRuleBridge.setHorizontalRule`（插入栏「线」）。提示块用 `CalloutBridge.insertCallout` / `updateCalloutType` / `unsetCallout`（插入栏「示」，栏内选信/示/警/危）。链接用 `LinkBridge.setLink(href, range?)`（栏内填 URL；原生侧会先记下选区，避免输入框抢焦点后变成新插一条链）。代码块 `setCodeBlockLanguage` 在栏内选语言。公式用 `MathBridge.applyMath(latex, kind, range?)`（插入栏「行 / 块」，栏内填 LaTeX）。Mermaid 用 `insertMermaid` / `setMermaidPreview`（插入栏「流」，栏内「图 / 码」切预览与源码）。能力少于 Web，见使用说明。
+WebView 侧用 `createTenTapTiptapOptions()`。默认不挂块拖拽手柄（`blockDragHandle: {}` 才启用）；表格 `resizable: false`，`TableBridge` 提供插入/删表、当前格前后插入行列（`addRowBefore` / `addRowAfter` / `addColumnBefore` / `addColumnAfter`）、删除行列、当前格对齐（`setCellAlign`）、整行/整列对齐（`setRowAlign` / `setColumnAlign`）。三种列表的 active 只认离光标最近的一层。Web 在单元格上右键调用同一组表格命令；手机用 `umean/tentap/toolbar` 的 `UmeanTenTapToolbar`，精简栏点「表」进入子栏，加粗等格式按钮仍留在主栏。图片由 umean `ImageBridge`（`setImage`）提供：插入后补空段落，光标在图下；手机端主栏「拍 / 图」走系统相机或相册（data URI）。文末若停在图片/表格/分割线/块级公式上会自动再补一段，图后空段回车（含手机 `beforeinput`）也能新起一行。分割线用 `HorizontalRuleBridge.setHorizontalRule`（插入栏「线」）。提示块用 `CalloutBridge.insertCallout` / `updateCalloutType` / `unsetCallout`（插入栏「示」，栏内选信/示/警/危）。链接用 `LinkBridge.setLink(href, range?)`（栏内填 URL；原生侧会先记下选区，避免输入框抢焦点后变成新插一条链）。代码块 `setCodeBlockLanguage` 在栏内选语言。公式用 `MathBridge.applyMath(latex, kind, range?)`（插入栏「行 / 块」，栏内填 LaTeX）。Mermaid 用 `insertMermaid` / `setMermaidPreview`（插入栏「流」，栏内「图 / 码」切预览与源码）。能力少于 Web，见使用说明。
 
 ## 进阶
 
 `umean/core` 还导出扩展类（`Callout`、`FindReplace`、`SlashCommand`…）和 `EDITOR_ACTION_IDS`、`DEFAULT_SHORTCUT_BINDINGS`。自组 `extensions` 时用这些；常规宿主不必直接引用。
 
-`core.editor` 是 TipTap `Editor`，可调未封装的 commands（如表格对齐）。升级 TipTap 时这里最容易变。
+`core.editor` 是 TipTap `Editor`，可调尚未收进 `run()` 的 commands。升级 TipTap 时这里最容易变。

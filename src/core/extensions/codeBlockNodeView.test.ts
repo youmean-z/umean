@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
-import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
 import python from 'highlight.js/lib/languages/python';
 
 import { ZH_CN } from '../i18n';
 import { createCodeBlockLowlight } from '../utils/lowlight';
+import { CodeBlockLowlight } from './codeBlockLowlight';
 import { CodeBlockEnter, CodeBlockToolbar } from './codeBlockNodeView';
 
 function createToolbarEditorExtensions(
@@ -322,6 +322,234 @@ describe('CodeBlockToolbar NodeView in editor', () => {
       type: 'text',
       text: '<html>\n',
     });
+
+    editor.destroy();
+    div.remove();
+  });
+
+  it('exits the code block on the third enter via beforeinput', () => {
+    const div = document.createElement('div');
+    document.body.appendChild(div);
+
+    const editor = new Editor({
+      element: div,
+      extensions: createToolbarEditorExtensions(),
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'codeBlock',
+            attrs: { language: 'javascript' },
+            content: [{ type: 'text', text: 'const a = 1\n\n' }],
+          },
+        ],
+      },
+    });
+
+    editor.commands.focus('end');
+    const event = new InputEvent('beforeinput', {
+      inputType: 'insertParagraph',
+      cancelable: true,
+      bubbles: true,
+    });
+    const handled =
+      editor.view.someProp('handleDOMEvents', (handlers) =>
+        handlers.beforeinput?.(editor.view, event),
+      ) ?? false;
+
+    expect(handled).toBe(true);
+    expect(event.defaultPrevented).toBe(true);
+    expect(editor.state.doc.firstChild?.type.name).toBe('codeBlock');
+    expect(editor.state.doc.firstChild?.textContent).toBe('const a = 1');
+    expect(editor.state.doc.lastChild?.type.name).toBe('paragraph');
+    expect(editor.state.selection.$from.parent.type.name).toBe('paragraph');
+
+    editor.destroy();
+    div.remove();
+  });
+});
+
+describe('CodeBlockEnter Backspace', () => {
+  function dispatchBackspace(view: Editor['view']): boolean {
+    return (
+      view.someProp('handleKeyDown', (handler) =>
+        handler(
+          view,
+          new KeyboardEvent('keydown', {
+            key: 'Backspace',
+            bubbles: true,
+            cancelable: true,
+          }),
+        ),
+      ) ?? false
+    );
+  }
+
+  it('clears empty code block into a paragraph', () => {
+    const div = document.createElement('div');
+    document.body.appendChild(div);
+
+    const editor = new Editor({
+      element: div,
+      extensions: createToolbarEditorExtensions(),
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'codeBlock',
+            attrs: { language: 'javascript' },
+          },
+          {
+            type: 'paragraph',
+            content: [{ type: 'text', text: 'after' }],
+          },
+        ],
+      },
+    });
+
+    editor.commands.setTextSelection(1);
+    expect(dispatchBackspace(editor.view)).toBe(true);
+    expect(editor.state.doc.firstChild?.type.name).toBe('paragraph');
+    expect(editor.state.doc.textContent).toBe('after');
+
+    editor.destroy();
+    div.remove();
+  });
+
+  it('does not clear code block with content at document start', () => {
+    const div = document.createElement('div');
+    document.body.appendChild(div);
+
+    const editor = new Editor({
+      element: div,
+      extensions: createToolbarEditorExtensions(),
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'codeBlock',
+            attrs: { language: 'javascript' },
+            content: [{ type: 'text', text: 'const x = 1' }],
+          },
+        ],
+      },
+    });
+
+    editor.commands.setTextSelection(1);
+    expect(dispatchBackspace(editor.view)).toBe(true);
+    expect(editor.state.doc.firstChild?.type.name).toBe('codeBlock');
+    expect(editor.state.doc.firstChild?.textContent).toBe('const x = 1');
+
+    editor.destroy();
+    div.remove();
+  });
+
+  it('does not unwrap code block with content at block start after a paragraph', () => {
+    const div = document.createElement('div');
+    document.body.appendChild(div);
+
+    const editor = new Editor({
+      element: div,
+      extensions: createToolbarEditorExtensions(),
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [{ type: 'text', text: 'before' }],
+          },
+          {
+            type: 'codeBlock',
+            attrs: { language: 'javascript' },
+            content: [{ type: 'text', text: 'const x = 1' }],
+          },
+        ],
+      },
+    });
+
+    let codeBlockPos = -1;
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'codeBlock') {
+        codeBlockPos = pos;
+        return false;
+      }
+      return true;
+    });
+    editor.commands.setTextSelection(codeBlockPos + 1);
+    expect(dispatchBackspace(editor.view)).toBe(true);
+
+    const codeBlock = editor.state.doc.child(1);
+    expect(codeBlock.type.name).toBe('codeBlock');
+    expect(codeBlock.textContent).toBe('const x = 1');
+    expect(editor.state.doc.firstChild?.textContent).toBe('before');
+
+    editor.destroy();
+    div.remove();
+  });
+});
+
+describe('CodeBlockEnter Mod-a', () => {
+  it('selects only the current codeBlock contents', () => {
+    const div = document.createElement('div');
+    document.body.appendChild(div);
+
+    const editor = new Editor({
+      element: div,
+      extensions: createToolbarEditorExtensions(),
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [{ type: 'text', text: 'before' }],
+          },
+          {
+            type: 'codeBlock',
+            attrs: { language: 'javascript' },
+            content: [{ type: 'text', text: 'const x = 1' }],
+          },
+          {
+            type: 'paragraph',
+            content: [{ type: 'text', text: 'after' }],
+          },
+        ],
+      },
+    });
+
+    let codeBlockPos = -1;
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'codeBlock') {
+        codeBlockPos = pos;
+        return false;
+      }
+      return true;
+    });
+    expect(codeBlockPos).toBeGreaterThanOrEqual(0);
+
+    const codeBlock = editor.state.doc.nodeAt(codeBlockPos)!;
+    editor.commands.setTextSelection(codeBlockPos + 1);
+
+    const handled = editor.view.someProp(
+      'handleKeyDown',
+      (handler) =>
+        handler(
+          editor.view,
+          new KeyboardEvent('keydown', {
+            key: 'a',
+            metaKey: true,
+            bubbles: true,
+            cancelable: true,
+          }),
+        ) ?? false,
+    );
+    expect(handled).toBe(true);
+
+    const { from, to } = editor.state.selection;
+    expect(from).toBe(codeBlockPos + 1);
+    expect(to).toBe(codeBlockPos + codeBlock.nodeSize - 1);
+    expect(from).toBeGreaterThan(0);
+    expect(to).toBeLessThan(editor.state.doc.content.size);
+    expect(editor.state.doc.textBetween(from, to)).toBe('const x = 1');
 
     editor.destroy();
     div.remove();

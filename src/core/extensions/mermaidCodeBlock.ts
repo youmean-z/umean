@@ -3,7 +3,9 @@ import type { EditorView, NodeView, ViewMutationRecord } from '@tiptap/pm/view';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import { ZH_CN, type UmeanMessages } from '../i18n';
+import { adjacentBlockInArrowDirection, plainArrowDirection } from './adjacentBlock';
 import { copyToClipboard, focusProseMirrorNodeEnd } from '../utils/clipboard';
+import { placeCaretAfterNodePos } from '../utils/placeCaretAfterBlock';
 
 export interface MermaidCodeBlockOptions {
   /** 是否启用 Mermaid 实时渲染 */
@@ -82,6 +84,10 @@ export class MermaidNodeView implements NodeView {
   private view: EditorView;
   private getPos: () => number | undefined;
   private isPreview = false;
+  /** 用户进过源码之后，光标离开才自动回到图表。 */
+  private watchCaretLoss = false;
+  /** 正在把焦点送进源码，这段时间的选区变动不算光标丢失。 */
+  private holdingEdit = false;
   destroyed = false;
   private renderSeq = 0;
   private messages: UmeanMessages;
@@ -196,6 +202,13 @@ export class MermaidNodeView implements NodeView {
     return false;
   }
 
+  /** 源码里的光标没了就回到图表，不移动当前选区。 */
+  previewIfCaretLeft(): void {
+    if (this.destroyed || this.isPreview || this.holdingEdit || !this.watchCaretLoss) return;
+    if (this.caretStillInSource()) return;
+    this.enterPreviewMode(false);
+  }
+
   destroy(): void {
     this.destroyed = true;
     activeMermaidNodeViews.delete(this);
@@ -251,33 +264,74 @@ export class MermaidNodeView implements NodeView {
     this.sourceButton?.setAttribute('aria-pressed', String(!this.isPreview));
   }
 
-  enterEditMode(): void {
+  enterEditMode(edge: 'start' | 'end' = 'end'): void {
+    this.watchCaretLoss = true;
+    this.holdingEdit = true;
+    const focus = () => {
+      if (this.destroyed || this.isPreview) return;
+      this.focusSource(edge);
+    };
+
     if (!this.isPreview) {
-      this.focusSource();
+      focus();
+      this.holdingEdit = false;
       return;
     }
 
     this.isPreview = false;
     this.syncMode();
-    this.focusSource();
+    // 先同步把选区放进源码，再 rAF 一次确保 DOM 显示后 focus 生效
+    focus();
+    requestAnimationFrame(() => {
+      this.holdingEdit = false;
+      if (this.destroyed || this.isPreview) return;
+      if (this.caretStillInSource()) {
+        focus();
+        return;
+      }
+      this.enterPreviewMode(false);
+    });
   }
 
-  enterPreviewMode(): void {
+  enterPreviewMode(placeCaret = true): void {
     if (this.isPreview) return;
 
     this.isPreview = true;
     this.syncMode();
     this.renderPreview();
+    if (!placeCaret) return;
+    const pos = this.getPos();
+    if (pos != null) {
+      placeCaretAfterNodePos(this.view, pos);
+    }
+  }
+
+  private caretStillInSource(): boolean {
+    const active = document.activeElement;
+    if (active && this.toolbar?.contains(active)) return true;
+    if (!this.view.hasFocus()) return false;
+    const pos = this.getPos();
+    if (typeof pos !== 'number') return false;
+    const { $from } = this.view.state.selection;
+    for (let depth = $from.depth; depth > 0; depth -= 1) {
+      if ($from.node(depth).type.name !== 'codeBlock') continue;
+      return $from.before(depth) === pos;
+    }
+    return false;
   }
 
   private selectInside(): void {
     const pos = this.getPos();
     if (pos == null) return;
+    if (this.isPreview) {
+      placeCaretAfterNodePos(this.view, pos);
+      return;
+    }
     focusProseMirrorNodeEnd(this.view, this.node, this.getPos);
   }
 
-  private focusSource(): void {
-    focusProseMirrorNodeEnd(this.view, this.node, this.getPos);
+  private focusSource(edge: 'start' | 'end' = 'end'): void {
+    focusProseMirrorNodeEnd(this.view, this.node, this.getPos, edge);
   }
 
   private async copySource(): Promise<void> {
@@ -334,6 +388,37 @@ export const MermaidCodeBlock = Extension.create<MermaidCodeBlockOptions>({
     };
   },
 });
+
+/** 打开过源码的流程图，在光标离开源码或编辑器失焦后回到图表。 */
+export function previewMermaidSourcesIfCaretLeft(): void {
+  queueMicrotask(() => {
+    for (const nodeView of activeMermaidNodeViews) {
+      nodeView.previewIfCaretLeft();
+    }
+  });
+}
+
+/** 上下键要进入预览中的流程图时，先打开源码，避免选区落到 display:none 里然后焦点离开编辑器。 */
+export function enterPreviewMermaidFromKey(view: EditorView, event: KeyboardEvent): boolean {
+  const direction = plainArrowDirection(event);
+  if (!direction) {
+    return false;
+  }
+
+  const adjacent = adjacentBlockInArrowDirection(view.state.selection, direction, view);
+  if (adjacent?.node.type.name !== 'codeBlock' || adjacent.node.attrs.language !== 'mermaid') {
+    return false;
+  }
+
+  const nodeView = findMermaidNodeViewAt(adjacent.pos);
+  if (!nodeView?.isPreviewMode) {
+    return false;
+  }
+
+  nodeView.enterEditMode(direction === 'down' ? 'start' : 'end');
+  event.preventDefault();
+  return true;
+}
 
 /** @internal 测试用：重置 mermaid 初始化状态 */
 export function resetMermaidInitializedForTests(): void {

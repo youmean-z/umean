@@ -4,6 +4,7 @@ import Image from '@tiptap/extension-image';
 import StarterKit from '@tiptap/starter-kit';
 import { NodeSelection } from '@tiptap/pm/state';
 
+import { Callout } from './callout';
 import {
   createDefaultExtensions,
   createTenTapSupplementalExtensions,
@@ -210,5 +211,103 @@ describe('TrailingParagraph', () => {
     createEditor('<p>hello</p><p></p>');
     editor.commands.setTextSelection(editor.state.doc.content.size - 1);
     expect(breakAfterBlockAtom(editor.state)).toBe(false);
+  });
+
+  it('appends a paragraph after a code block without stealing the caret', () => {
+    createEditor({
+      type: 'doc',
+      content: [
+        {
+          type: 'codeBlock',
+          content: [{ type: 'text', text: 'const a = 1' }],
+        },
+      ],
+    });
+
+    expect(editor.state.doc.lastChild?.type.name).toBe('paragraph');
+    expect(needsTrailingParagraph(editor.state.doc)).toBe(false);
+
+    editor.commands.setTextSelection(2);
+    expect(editor.state.selection.$from.parent.type.name).toBe('codeBlock');
+    const from = editor.state.selection.from;
+    editor.view.dispatch(editor.state.tr.insertText('x', from));
+    expect(editor.state.selection.$from.parent.type.name).toBe('codeBlock');
+    expect(editor.state.doc.firstChild?.textContent).toContain('x');
+    expect(editor.state.doc.lastChild?.type.name).toBe('paragraph');
+  });
+
+  it('appends a paragraph when the document ends with a callout', () => {
+    editor = new Editor({
+      extensions: [
+        StarterKit,
+        Callout,
+        TrailingParagraph,
+      ],
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'callout',
+            attrs: { type: 'info' },
+            content: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'tip' }] },
+            ],
+          },
+        ],
+      },
+    });
+
+    expect(editor.state.doc.lastChild?.type.name).toBe('paragraph');
+    expect(editor.state.doc.firstChild?.type.name).toBe('callout');
+    expect(needsTrailingParagraph(editor.state.doc)).toBe(false);
+  });
+
+  it('restores a trailing paragraph after a code block when the last paragraph is deleted', () => {
+    createEditor({
+      type: 'doc',
+      content: [
+        {
+          type: 'codeBlock',
+          content: [{ type: 'text', text: 'const a = 1' }],
+        },
+        { type: 'paragraph', content: [{ type: 'text', text: 'after' }] },
+      ],
+    });
+
+    const last = editor.state.doc.lastChild;
+    expect(last?.type.name).toBe('paragraph');
+    const from = editor.state.doc.content.size - (last?.nodeSize ?? 0);
+    editor.view.dispatch(
+      editor.state.tr.delete(from, editor.state.doc.content.size),
+    );
+
+    expect(editor.state.doc.lastChild?.type.name).toBe('paragraph');
+    expect(editor.state.doc.lastChild?.textContent).toBe('');
+    expect(editor.state.selection.$from.parent.type.name).toBe('codeBlock');
+    expect(editor.getText()).not.toContain('after');
+    expect(editor.state.doc.firstChild?.textContent).toBe('const a = 1');
+  });
+
+  it('inserts a paragraph between two images on mobile beforeinput', () => {
+    createEditor({
+      type: 'doc',
+      content: [
+        { type: 'image', attrs: { src: 'https://example.com/a.png' } },
+        { type: 'image', attrs: { src: 'https://example.com/b.png' } },
+      ],
+    });
+
+    const pos = imagePos(editor);
+    editor.view.dispatch(
+      editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, pos)),
+    );
+    const paragraphsBefore = countType(editor, 'paragraph');
+
+    expect(dispatchBeforeInput(editor.view, 'insertParagraph')).toBe(true);
+    expect(countType(editor, 'paragraph')).toBe(paragraphsBefore + 1);
+    expect(editor.state.doc.child(0).type.name).toBe('image');
+    expect(editor.state.doc.child(1).type.name).toBe('paragraph');
+    expect(editor.state.doc.child(2).type.name).toBe('image');
+    expect(editor.state.selection.$from.parent.type.name).toBe('paragraph');
   });
 });

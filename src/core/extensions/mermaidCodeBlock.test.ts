@@ -16,13 +16,18 @@ vi.mock('mermaid', () => ({
   },
 }));
 import { Editor, type JSONContent } from '@tiptap/core';
+import { Table } from '@tiptap/extension-table';
+import { TableCell } from '@tiptap/extension-table-cell';
+import { TableHeader } from '@tiptap/extension-table-header';
+import { TableRow } from '@tiptap/extension-table-row';
 import StarterKit from '@tiptap/starter-kit';
 import mermaid from 'mermaid';
 import { MermaidCodeBlock, resetMermaidInitializedForTests } from './mermaidCodeBlock';
-import { CodeBlockToolbar } from './codeBlockNodeView';
+import { CodeBlockEnter, CodeBlockToolbar } from './codeBlockNodeView';
 
 const mermaidEditorExtensions = [
   StarterKit,
+  CodeBlockEnter,
   CodeBlockToolbar.configure({
     toolbar: { enabled: false },
     mermaid: { enabled: true },
@@ -49,6 +54,42 @@ beforeEach(() => {
 function flushMicrotasks(): Promise<void> {
   return new Promise((resolve) => queueMicrotask(resolve));
 }
+
+function pressArrow(editor: Editor, key: 'ArrowDown' | 'ArrowUp'): boolean {
+  const event = new KeyboardEvent('keydown', {
+    key,
+    bubbles: true,
+    cancelable: true,
+  });
+  return Boolean(
+    editor.view.someProp('handleKeyDown', (handler) => handler(editor.view, event)),
+  );
+}
+
+function textPos(editor: Editor, text: string, edge: 'start' | 'end'): number {
+  let found = -1;
+  editor.state.doc.descendants((node, pos) => {
+    if (found >= 0) {
+      return false;
+    }
+    if (node.isText && node.text === text) {
+      found = edge === 'start' ? pos : pos + text.length;
+    }
+    return true;
+  });
+  if (found < 0) {
+    throw new Error(`missing text ${text}`);
+  }
+  return found;
+}
+
+const mermaidWithTableExtensions = [
+  ...mermaidEditorExtensions,
+  Table,
+  TableRow,
+  TableHeader,
+  TableCell,
+];
 
 describe('MermaidCodeBlock extension', () => {
   it('extension has correct name', () => {
@@ -163,6 +204,62 @@ describe('Mermaid NodeView in editor', () => {
     expect(nodeview).not.toBeNull();
     expect(nodeview?.classList.contains('mermaid-nodeview--preview')).toBe(true);
     expect(previewButton?.textContent).toBe('图表');
+
+    const { $from } = editor.state.selection;
+    expect($from.parent.type.name).toBe('paragraph');
+    const indexInParent = $from.index($from.depth - 1);
+    const prev =
+      indexInParent > 0
+        ? $from.node($from.depth - 1).child(indexInParent - 1)
+        : null;
+    expect(prev?.type.name).toBe('codeBlock');
+    expect(prev?.attrs.language).toBe('mermaid');
+
+    editor.destroy();
+    div.remove();
+  });
+
+  it('places caret after block when clicking preview while in preview mode', async () => {
+    const div = document.createElement('div');
+    document.body.appendChild(div);
+
+    const editor = new Editor({
+      element: div,
+      extensions: mermaidEditorExtensions,
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'codeBlock',
+            attrs: { language: 'mermaid' },
+            content: [{ type: 'text', text: 'graph TD\n  A --> B' }],
+          },
+          {
+            type: 'paragraph',
+            content: [{ type: 'text', text: 'after' }],
+          },
+        ],
+      },
+    });
+
+    await flushMicrotasks();
+    await flushMicrotasks();
+
+    // 先把光标放进源码区（切源码再切回预览后点预览）
+    const buttons = Array.from(div.querySelectorAll('.mermaid-toolbar__button'));
+    const sourceButton = buttons.find((button) => button.textContent === '源码');
+    const previewButton = buttons.find((button) => button.textContent === '图表');
+    sourceButton?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await flushMicrotasks();
+    previewButton?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await flushMicrotasks();
+
+    const preview = div.querySelector('.mermaid-preview') as HTMLElement;
+    preview.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+
+    const { $from } = editor.state.selection;
+    expect($from.parent.type.name).toBe('paragraph');
+    expect($from.parent.textContent).toBe('after');
 
     editor.destroy();
     div.remove();
@@ -353,7 +450,7 @@ describe('Mermaid NodeView in editor', () => {
     div.remove();
   });
 
-  it('does not auto-switch mode when selection moves away', async () => {
+  it('returns to the chart when the caret leaves the source', async () => {
     const div = document.createElement('div');
     document.body.appendChild(div);
 
@@ -386,8 +483,11 @@ describe('Mermaid NodeView in editor', () => {
 
     codeButton.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     editor.commands.focus('end');
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await flushMicrotasks();
 
-    expect(nodeview.classList.contains('mermaid-nodeview--code')).toBe(true);
+    expect(nodeview.classList.contains('mermaid-nodeview--preview')).toBe(true);
+    expect(editor.state.selection.$from.parent.type.name).toBe('paragraph');
 
     editor.destroy();
     div.remove();
@@ -439,6 +539,135 @@ describe('Mermaid NodeView in editor', () => {
       (n) => n.type === 'paragraph' && contentIncludesText(n.content, 'graph TD'),
     );
     expect(leaked?.length ?? 0).toBe(0);
+
+    editor.destroy();
+    div.remove();
+  });
+
+  it('opens mermaid source when arrowing in from a paragraph or a table cell', async () => {
+    const div = document.createElement('div');
+    document.body.appendChild(div);
+
+    const editor = new Editor({
+      element: div,
+      extensions: mermaidWithTableExtensions,
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'table',
+            content: [
+              {
+                type: 'tableRow',
+                content: [
+                  {
+                    type: 'tableCell',
+                    content: [
+                      { type: 'paragraph', content: [{ type: 'text', text: 'cell' }] },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            type: 'codeBlock',
+            attrs: { language: 'mermaid' },
+            content: [{ type: 'text', text: 'graph TD\n  A --> B' }],
+          },
+          { type: 'paragraph', content: [{ type: 'text', text: 'after' }] },
+        ],
+      },
+    });
+
+    await flushMicrotasks();
+    await flushMicrotasks();
+
+    const nodeview = div.querySelector('.mermaid-nodeview') as HTMLElement;
+    expect(nodeview.classList.contains('mermaid-nodeview--preview')).toBe(true);
+
+    editor.commands.setTextSelection(textPos(editor, 'cell', 'end'));
+    expect(pressArrow(editor, 'ArrowDown')).toBe(true);
+    expect(div.querySelector('.mermaid-nodeview')?.classList.contains('mermaid-nodeview--code')).toBe(true);
+    expect(editor.state.selection.$from.parent.type.name).toBe('codeBlock');
+    expect(editor.state.selection.$from.parentOffset).toBe(0);
+
+    const chartButton = Array.from(div.querySelectorAll('.mermaid-toolbar__button')).find(
+      (button) => button.textContent === '图表',
+    );
+    chartButton?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    expect(nodeview.classList.contains('mermaid-nodeview--preview')).toBe(true);
+
+    editor.commands.setTextSelection(textPos(editor, 'after', 'start'));
+    expect(pressArrow(editor, 'ArrowUp')).toBe(true);
+    expect(nodeview.classList.contains('mermaid-nodeview--code')).toBe(true);
+    expect(editor.state.selection.$from.parent.type.name).toBe('codeBlock');
+    expect(editor.state.selection.$from.parentOffset).toBe('graph TD\n  A --> B'.length);
+
+    editor.destroy();
+    div.remove();
+  });
+
+  it('does not leave the table when another row is in the arrow direction', async () => {
+    const div = document.createElement('div');
+    document.body.appendChild(div);
+
+    const editor = new Editor({
+      element: div,
+      extensions: mermaidWithTableExtensions,
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'codeBlock',
+            attrs: { language: 'mermaid' },
+            content: [{ type: 'text', text: 'graph TD\n  A --> B' }],
+          },
+          {
+            type: 'table',
+            content: [
+              {
+                type: 'tableRow',
+                content: [
+                  {
+                    type: 'tableCell',
+                    content: [
+                      { type: 'paragraph', content: [{ type: 'text', text: 'top' }] },
+                    ],
+                  },
+                ],
+              },
+              {
+                type: 'tableRow',
+                content: [
+                  {
+                    type: 'tableCell',
+                    content: [
+                      { type: 'paragraph', content: [{ type: 'text', text: 'bottom' }] },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    });
+
+    await flushMicrotasks();
+    await flushMicrotasks();
+
+    editor.commands.setTextSelection(textPos(editor, 'top', 'end'));
+    pressArrow(editor, 'ArrowDown');
+    const { $from } = editor.state.selection;
+    let inTable = false;
+    for (let depth = $from.depth; depth > 0; depth -= 1) {
+      if ($from.node(depth).type.name === 'table') {
+        inTable = true;
+      }
+    }
+    expect(inTable).toBe(true);
+    expect(div.querySelector('.mermaid-nodeview')?.classList.contains('mermaid-nodeview--preview')).toBe(true);
 
     editor.destroy();
     div.remove();

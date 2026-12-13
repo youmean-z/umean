@@ -23,13 +23,21 @@ export function isBlockAtom(node: PMNode | null | undefined): boolean {
   return node.isAtom || node.childCount === 0;
 }
 
+/** 文末不是段落就补一段，桌面和手机都能点到光标。 */
 export function needsTrailingParagraph(doc: PMNode): boolean {
   const last = doc.lastChild;
   if (!last) {
     return false;
   }
 
-  return isBlockAtom(last) || last.type.name === 'table';
+  return last.type.name !== 'paragraph';
+}
+
+function selectionNeedsCaret(state: EditorState): boolean {
+  const { selection } = state;
+  return (
+    selection instanceof NodeSelection || !selection.$from.parent.isTextblock
+  );
 }
 
 function insertParagraphAt(
@@ -59,8 +67,39 @@ function insertParagraphAt(
   return true;
 }
 
+function focusParagraphAt(view: EditorView, pos: number, atEnd: boolean): boolean {
+  const node = view.state.doc.nodeAt(pos);
+  if (!node || node.type.name !== 'paragraph') {
+    return false;
+  }
+
+  const cursor = atEnd ? pos + node.nodeSize - 1 : pos + 1;
+  const tr = view.state.tr.setSelection(
+    TextSelection.create(view.state.doc, cursor),
+  );
+  view.dispatch(tr.scrollIntoView());
+  view.focus();
+  return true;
+}
+
+function focusOrInsertParagraphAt(view: EditorView, pos: number): boolean {
+  const next =
+    pos < view.state.doc.content.size ? view.state.doc.nodeAt(pos) : null;
+  if (next?.type.name === 'paragraph') {
+    return focusParagraphAt(view, pos, false);
+  }
+
+  const inserted = insertParagraphAt(view.state, pos, view.dispatch, {
+    focus: true,
+  });
+  if (inserted) {
+    view.focus();
+  }
+  return inserted;
+}
+
 /**
- * 图被选中、Gapcursor 停在块后、或空段落紧挨 atom 时，插入新段落并放光标。
+ * 选中块、缝上、或块后空段时，在该位置插入段落并放光标。
  * 供 Enter / 手机 beforeinput 共用。
  */
 export function breakAfterBlockAtom(
@@ -68,12 +107,11 @@ export function breakAfterBlockAtom(
   dispatch?: (tr: Transaction) => void,
 ): boolean {
   const { selection } = state;
-  const paragraph = state.schema.nodes.paragraph;
-  if (!paragraph) {
+  if (!state.schema.nodes.paragraph) {
     return false;
   }
 
-  if (selection instanceof NodeSelection && isBlockAtom(selection.node)) {
+  if (selection instanceof NodeSelection && selection.node.isBlock) {
     return insertParagraphAt(state, selection.to, dispatch);
   }
 
@@ -96,7 +134,7 @@ export function breakAfterBlockAtom(
   }
 
   const prev = $from.node($from.depth - 1).child(index - 1);
-  if (!isBlockAtom(prev)) {
+  if (!prev.isBlock || prev.type.name === 'paragraph') {
     return false;
   }
 
@@ -104,7 +142,74 @@ export function breakAfterBlockAtom(
 }
 
 function handleBreakEvent(view: EditorView): boolean {
-  return breakAfterBlockAtom(view.state, view.dispatch);
+  const handled = breakAfterBlockAtom(view.state, view.dispatch);
+  if (handled) {
+    view.focus();
+  }
+  return handled;
+}
+
+function pointerPoint(event: Event): { x: number; y: number } | null {
+  if (!('clientX' in event) || !('clientY' in event)) {
+    return null;
+  }
+
+  const mouse = event as MouseEvent;
+  if (typeof mouse.button === 'number' && mouse.button !== 0) {
+    return null;
+  }
+
+  return { x: mouse.clientX, y: mouse.clientY };
+}
+
+/** 点两块之间的缝，或最后一块下方的空白。有段落就聚焦，没有就先插入。 */
+function placeCaretFromPointer(view: EditorView, event: Event): boolean {
+  const point = pointerPoint(event);
+  if (!point) {
+    return false;
+  }
+
+  const editorRect = view.dom.getBoundingClientRect();
+  if (
+    point.x < editorRect.left ||
+    point.x > editorRect.right ||
+    point.y < editorRect.top ||
+    point.y > editorRect.bottom
+  ) {
+    return false;
+  }
+
+  const blocks: Array<{ pos: number; node: PMNode; rect: DOMRect }> = [];
+  view.state.doc.forEach((node, pos) => {
+    const dom = view.nodeDOM(pos);
+    if (!(dom instanceof HTMLElement)) {
+      return;
+    }
+    blocks.push({ pos, node, rect: dom.getBoundingClientRect() });
+  });
+
+  if (blocks.length === 0) {
+    return false;
+  }
+
+  for (let i = 0; i < blocks.length - 1; i += 1) {
+    const above = blocks[i];
+    const below = blocks[i + 1];
+    if (point.y >= above.rect.bottom && point.y <= below.rect.top) {
+      return focusOrInsertParagraphAt(view, above.pos + above.node.nodeSize);
+    }
+  }
+
+  const last = blocks[blocks.length - 1];
+  if (point.y <= last.rect.bottom) {
+    return false;
+  }
+
+  if (last.node.type.name === 'paragraph') {
+    return focusParagraphAt(view, last.pos, true);
+  }
+
+  return focusOrInsertParagraphAt(view, last.pos + last.node.nodeSize);
 }
 
 function appendTrailingParagraph(
@@ -124,15 +229,12 @@ function appendTrailingParagraph(
     return null;
   }
 
-  const pos = newState.doc.content.size;
-  const stealFocus =
-    newState.selection instanceof NodeSelection ||
-    !newState.selection.$from.parent.isTextblock;
+  const stealFocus = selectionNeedsCaret(newState);
 
   let appended: Transaction | null = null;
   const inserted = insertParagraphAt(
     newState,
-    pos,
+    newState.doc.content.size,
     (tr) => {
       appended = tr;
     },
@@ -147,8 +249,29 @@ function appendTrailingParagraph(
   return appended;
 }
 
+function ensureTrailingParagraph(editorView: EditorView): void {
+  if (!needsTrailingParagraph(editorView.state.doc)) {
+    return;
+  }
+
+  const stealFocus = selectionNeedsCaret(editorView.state);
+  const inserted = insertParagraphAt(
+    editorView.state,
+    editorView.state.doc.content.size,
+    (tr) => {
+      skipDirtyTracking(tr);
+      editorView.dispatch(tr);
+    },
+    { focus: stealFocus },
+  );
+
+  if (inserted && stealFocus) {
+    editorView.focus();
+  }
+}
+
 /**
- * 文末始终留一个段落；图后空段 / 选中图片时接管换行（含手机 beforeinput）。
+ * 文末始终留一个段落；块边界回车 / 点缝插入段落（含手机 beforeinput）。
  */
 export const TrailingParagraph = Extension.create({
   name: 'trailingParagraph',
@@ -159,32 +282,19 @@ export const TrailingParagraph = Extension.create({
       new Plugin({
         key: trailingParagraphPluginKey,
         view(editorView) {
-          const apply = () => {
-            if (!needsTrailingParagraph(editorView.state.doc)) {
-              return;
-            }
-
-            const stealFocus =
-              editorView.state.selection instanceof NodeSelection ||
-              !editorView.state.selection.$from.parent.isTextblock;
-
-            insertParagraphAt(
-              editorView.state,
-              editorView.state.doc.content.size,
-              (tr) => {
-                skipDirtyTracking(tr);
-                editorView.dispatch(tr);
-              },
-              { focus: stealFocus },
-            );
+          ensureTrailingParagraph(editorView);
+          return {
+            update: () => {
+              ensureTrailingParagraph(editorView);
+            },
           };
-
-          apply();
-          return { update: apply };
         },
         appendTransaction: (transactions, _oldState, newState) =>
           appendTrailingParagraph(transactions, newState),
         props: {
+          handleClick(view, _pos, event) {
+            return placeCaretFromPointer(view, event);
+          },
           handleDOMEvents: {
             beforeinput(view, event) {
               const inputEvent = event as InputEvent;

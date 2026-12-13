@@ -8,6 +8,7 @@ import {
   filterSlashItems,
   resolveSlashItems,
 } from '../commands/slashItems';
+import { slashBlockAllowed } from './plainContainerGuard';
 import type {
   SlashCommandOptions,
   SlashItem,
@@ -101,7 +102,9 @@ function computeSlashState(
     options.extendItems ?? [],
     messages,
   );
-  const items = filterSlashItems(allItems, match.query);
+  const items = filterSlashItems(allItems, match.query).filter((item) =>
+    slashBlockAllowed(state, item.action),
+  );
   const prevIndex = prev?.active ? prev.activeIndex : 0;
   const activeIndex =
     items.length === 0
@@ -153,6 +156,29 @@ function executeSlashItem(
   }
 
   return apply(item.payload);
+}
+
+/** 同一次回车里 keydown 已经确认过，紧接着的 beforeinput 不再插段落。 */
+let slashEnterHandled = false;
+
+function confirmSlashItem(
+  editor: Editor,
+  view: EditorView,
+  slash: SlashState,
+  options: SlashCommandOptions,
+  event: Event,
+): boolean {
+  const item = slash.items[slash.activeIndex];
+  if (!item) {
+    return false;
+  }
+  event.preventDefault();
+  slashEnterHandled = true;
+  queueMicrotask(() => {
+    slashEnterHandled = false;
+  });
+  executeSlashItem(editor, view, item, { from: slash.from, to: slash.to }, options);
+  return true;
 }
 
 function getClientRect(view: EditorView, from: number): DOMRect | null {
@@ -282,6 +308,8 @@ declare module '@tiptap/core' {
 
 export const SlashCommand = Extension.create<SlashCommandOptions>({
   name: 'umeanSlashCommand',
+  // 高于列表和表格，菜单打开时上下和回车先交给菜单。
+  priority: 1100,
 
   addOptions() {
     return {
@@ -378,22 +406,24 @@ export const SlashCommand = Extension.create<SlashCommandOptions>({
             }
 
             if (event.key === 'Enter') {
-              const item = slash.items[slash.activeIndex];
-              if (!item) {
-                return false;
-              }
-              event.preventDefault();
-              executeSlashItem(
-                editor,
-                view,
-                item,
-                { from: slash.from, to: slash.to },
-                options,
-              );
-              return true;
+              return confirmSlashItem(editor, view, slash, options, event);
             }
 
             return false;
+          },
+          handleDOMEvents: {
+            beforeinput(view, event) {
+              const input = event as InputEvent;
+              if (slashEnterHandled && input.inputType === 'insertParagraph') {
+                event.preventDefault();
+                return true;
+              }
+              const slash = slashPluginKey.getState(view.state);
+              if (!slash?.active || input.inputType !== 'insertParagraph') {
+                return false;
+              }
+              return confirmSlashItem(editor, view, slash, options, event);
+            },
           },
         },
         view(view) {

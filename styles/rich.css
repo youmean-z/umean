@@ -48,6 +48,7 @@
   --umean-slash-group: #94a3b8;
   --umean-slash-thumb: #94a3b8;
   --umean-slash-thumb-hover: #64748b;
+  --umean-menu-danger: #b91c1c;
   --umean-find-bg: #fde68a;
   --umean-find-color: inherit;
   --umean-find-current-bg: #f59e0b;
@@ -99,6 +100,7 @@
   --umean-slash-group: #64748b;
   --umean-slash-thumb: #64748b;
   --umean-slash-thumb-hover: #94a3b8;
+  --umean-menu-danger: #fca5a5;
   --umean-find-bg: #854d0e;
   --umean-find-color: #fef3c7;
   --umean-find-current-bg: #f59e0b;
@@ -172,6 +174,11 @@
 
 .umean-editor .ProseMirror p {
   margin: 0.65em 0;
+}
+
+/* 文末空段要有高度，手机点得到光标 */
+.umean-editor .ProseMirror > p:last-child {
+  min-height: 1.75em;
 }
 
 .umean-editor .ProseMirror hr {
@@ -298,6 +305,25 @@
 .umean-slash-item:hover,
 .umean-slash-item.is-active {
   background: var(--umean-slash-hover);
+}
+
+.umean-table-menu {
+  border-color: var(--umean-slash-border);
+  background: var(--umean-slash-bg);
+  box-shadow: var(--umean-slash-shadow);
+}
+
+.umean-table-menu-item {
+  color: var(--umean-slash-item);
+}
+
+.umean-table-menu-item:hover:not(:disabled),
+.umean-table-menu-item.is-active {
+  background: var(--umean-slash-hover);
+}
+
+.umean-table-menu-item.is-danger {
+  color: var(--umean-menu-danger);
 }
 
 .umean-editor .ProseMirror .umean-find-match {

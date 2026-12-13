@@ -34,6 +34,7 @@ npm install @10play/tentap-editor @tiptap/core @tiptap/pm
 | `umean/core` | 扩展、类型、无头转换 |
 | `umean/web` | `EditorCore` / `createEditor` |
 | `umean/tentap` | TenTap Bridge |
+| `umean/tentap/toolbar` | `UmeanTenTapToolbar`（源码；需 `react` / `react-native`） |
 | `umean/tentap/editor-html` | WebView HTML 字符串 |
 | `umean/styles/rich.css` | 参考主题 |
 | `umean/styles/rich-minimal.css` | 最小布局样式 |
@@ -113,9 +114,10 @@ npm run editor:build
 ```
 
 ```tsx
-import { RichText, Toolbar, useEditorBridge } from '@10play/tentap-editor';
+import { RichText, useEditorBridge } from '@10play/tentap-editor';
 import { editorHtml } from 'umean/tentap/editor-html';
 import { createTenTapBridges } from 'umean/tentap';
+import { UmeanTenTapToolbar } from 'umean/tentap/toolbar';
 
 const editor = useEditorBridge({
   customSource: editorHtml,
@@ -125,7 +127,7 @@ const editor = useEditorBridge({
 });
 
 <RichText editor={editor} />
-<Toolbar editor={editor} />
+<UmeanTenTapToolbar editor={editor} headingMode="free" />
 ```
 
 真机 / 模拟器冒烟示例：[`examples/tentap-demo`](./examples/tentap-demo)（`npm run demo:tentap`）。

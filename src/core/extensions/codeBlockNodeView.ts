@@ -1,5 +1,11 @@
 import { Extension } from '@tiptap/core';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { exitCode } from '@tiptap/pm/commands';
+import {
+  Plugin,
+  PluginKey,
+  TextSelection,
+  type Transaction,
+} from '@tiptap/pm/state';
 import type { EditorView, NodeView, ViewMutationRecord } from '@tiptap/pm/view';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
@@ -12,6 +18,8 @@ import {
 import { copyToClipboard, focusProseMirrorNodeEnd } from '../utils/clipboard';
 import { positionFloatingMenu } from '../utils/floatingMenuPosition';
 import {
+  enterPreviewMermaidFromKey,
+  previewMermaidSourcesIfCaretLeft,
   MermaidNodeView,
   type MermaidCodeBlockOptions,
 } from './mermaidCodeBlock';
@@ -65,6 +73,93 @@ function insertCodeBlockNewline(view: EditorView): boolean {
   return true;
 }
 
+/** 与 TipTap 三次回车退出相同：删掉末尾两个换行，再在块后放段落。keydown 与 beforeinput 共用。 */
+function exitCodeBlockOnTripleEnter(view: EditorView): boolean {
+  if (!shouldExitCodeBlockOnEnter(view)) {
+    return false;
+  }
+
+  const { state } = view;
+  const { $from } = state.selection;
+  const tr = state.tr.delete($from.pos - 2, $from.pos);
+  const afterDelete = state.apply(tr);
+
+  const captured: { tr: Transaction | null } = { tr: null };
+  const exited = exitCode(afterDelete, (next) => {
+    captured.tr = next;
+  });
+  const exitTransaction = captured.tr;
+  if (!exited || !exitTransaction) {
+    return false;
+  }
+
+  for (const step of exitTransaction.steps) {
+    tr.step(step);
+  }
+  tr.setSelection(
+    TextSelection.near(tr.doc.resolve(exitTransaction.selection.from), 1),
+  );
+  view.dispatch(tr.scrollIntoView());
+  view.focus();
+  return true;
+}
+
+/** 空代码块 Backspace：拆成段落（与 clearNodes 对顶层空块效果一致） */
+function clearEmptyCodeBlock(view: EditorView): boolean {
+  const { state } = view;
+  const { $from, empty } = state.selection;
+  if (!empty || $from.parent.type.name !== 'codeBlock') {
+    return false;
+  }
+  if ($from.parent.textContent.length > 0) {
+    return false;
+  }
+
+  const paragraphType = state.schema.nodes.paragraph;
+  if (!paragraphType) {
+    return false;
+  }
+
+  const from = $from.before();
+  const to = $from.after();
+  const tr = state.tr.replaceWith(from, to, paragraphType.create());
+  tr.setSelection(TextSelection.near(tr.doc.resolve(from + 1)));
+  view.dispatch(tr.scrollIntoView());
+  return true;
+}
+
+/**
+ * 统一空块退格：
+ * - 空 → 拆成段落
+ * - 有内容且在块首 → 吞掉 Backspace，避免 joinBackward 拆掉外壳
+ * - 有内容且不在块首 → 交给默认删字
+ */
+function handleCodeBlockBackspace(view: EditorView, event: KeyboardEvent): boolean {
+  if (event.key !== 'Backspace' || event.isComposing) {
+    return false;
+  }
+  if (event.metaKey || event.ctrlKey || event.altKey) {
+    return false;
+  }
+
+  const { $from, empty } = view.state.selection;
+  if (!empty || $from.parent.type.name !== 'codeBlock') {
+    return false;
+  }
+
+  if (!$from.parent.textContent.length) {
+    event.preventDefault();
+    return clearEmptyCodeBlock(view);
+  }
+
+  if ($from.parentOffset === 0) {
+    event.preventDefault();
+    return true;
+  }
+
+  return false;
+}
+
 /** 代码块内 Enter 插入 \\n，避免浏览器把 <html> 等解析成 DOM 标签后无法换行 */
 export function createCodeBlockEnterPlugin() {
   return new Plugin({
@@ -81,8 +176,9 @@ export function createCodeBlockEnterPlugin() {
             return false;
           }
 
-          if (shouldExitCodeBlockOnEnter(view)) {
-            return false;
+          if (exitCodeBlockOnTripleEnter(view)) {
+            event.preventDefault();
+            return true;
           }
 
           const { $from, empty } = view.state.selection;
@@ -96,12 +192,39 @@ export function createCodeBlockEnterPlugin() {
       },
 
       handleKeyDown(view, event) {
+        if (handleCodeBlockBackspace(view, event)) {
+          return true;
+        }
+
+        if (
+          (event.metaKey || event.ctrlKey) &&
+          event.key.toLowerCase() === 'a' &&
+          !event.altKey &&
+          !event.shiftKey
+        ) {
+          const { $from } = view.state.selection;
+          for (let depth = $from.depth; depth > 0; depth -= 1) {
+            if ($from.node(depth).type.name !== 'codeBlock') continue;
+            event.preventDefault();
+            const from = $from.before(depth) + 1;
+            const to = $from.after(depth) - 1;
+            view.dispatch(
+              view.state.tr.setSelection(
+                TextSelection.create(view.state.doc, from, to),
+              ),
+            );
+            return true;
+          }
+          return false;
+        }
+
         if (event.key !== 'Enter' || event.isComposing) {
           return false;
         }
 
-        if (shouldExitCodeBlockOnEnter(view)) {
-          return false;
+        if (exitCodeBlockOnTripleEnter(view)) {
+          event.preventDefault();
+          return true;
         }
 
         const { $from, empty } = view.state.selection;
@@ -499,6 +622,9 @@ export const CodeBlockEnter = Extension.create({
 export const CodeBlockToolbar = Extension.create<CodeBlockToolbarOptions>({
   name: 'codeBlockToolbar',
 
+  // 高于表格（默认 100），上下键先于 prosemirror-tables，避免离开格子时选区掉进隐藏的流程图源码
+  priority: 110,
+
   addOptions() {
     return {
       enabled: true,
@@ -539,7 +665,27 @@ export const CodeBlockToolbar = Extension.create<CodeBlockToolbarOptions>({
       new Plugin({
         key: codeBlockToolbarPluginKey,
 
+        view(editorView) {
+          const onBlur = () => {
+            previewMermaidSourcesIfCaretLeft();
+          };
+          editorView.dom.addEventListener('blur', onBlur);
+          return {
+            update(view, prev) {
+              if (!prev || view.state.selection.eq(prev.selection)) return;
+              previewMermaidSourcesIfCaretLeft();
+            },
+            destroy() {
+              editorView.dom.removeEventListener('blur', onBlur);
+            },
+          };
+        },
+
         props: {
+          handleKeyDown(view, event) {
+            return enterPreviewMermaidFromKey(view, event);
+          },
+
           nodeViews: {
             codeBlock: ((node: ProseMirrorNode, view: EditorView, getPos: () => number | undefined) => {
               if (node.attrs.language === 'mermaid') {

@@ -1,24 +1,27 @@
 import type { AnyExtension } from '@tiptap/core';
-import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
 import Highlight from '@tiptap/extension-highlight';
 import Image from '@tiptap/extension-image';
 import { InlineMath } from '@tiptap/extension-mathematics';
 import { Table } from '@tiptap/extension-table';
-import { TableCell } from '@tiptap/extension-table-cell';
-import { TableHeader } from '@tiptap/extension-table-header';
 import { TableRow } from '@tiptap/extension-table-row';
-import TaskItem from '@tiptap/extension-task-item';
-import TaskList from '@tiptap/extension-task-list';
+import { PlainTaskList } from './listBehavior';
 
 import { ZH_CN, type UmeanMessages } from '../i18n';
 import type { RichExtensionsOptions } from '../types';
 import { createCodeBlockLowlight } from '../utils/lowlight';
 import { Callout } from './callout';
+import { CodeBlockLowlight } from './codeBlockLowlight';
 import { CodeBlockEnter, CodeBlockToolbar } from './codeBlockNodeView';
 import { MermaidCodeBlock } from './mermaidCodeBlock';
 import { BlockMathWithNodeView } from './blockMathNodeView';
 import { InlineMathUnwrap } from './inlineMathUnwrap';
+import {
+  PlainTableCell,
+  PlainTableHeader,
+  PlainTaskItem,
+} from './plainBlockContent';
 import { TableAlignShortcut } from './tableAlignShortcut';
+import { TableContextMenu } from './tableContextMenu';
 import { TableShortcut } from './tableShortcut';
 
 /** 若 option 未显式设为 `false`，则用 resolver 生成配置并推送扩展。 */
@@ -62,11 +65,11 @@ export function createRichExtensions(
   if (options.taskList !== false) {
     extensions.push(
       options.taskList?.taskList
-        ? TaskList.configure(options.taskList.taskList)
-        : TaskList,
+        ? PlainTaskList.configure(options.taskList.taskList)
+        : PlainTaskList,
       options.taskList?.taskItem
-        ? TaskItem.configure(options.taskList.taskItem)
-        : TaskItem.configure({ nested: true }),
+        ? PlainTaskItem.configure(options.taskList.taskItem)
+        : PlainTaskItem.configure({ nested: true }),
     );
   }
 
@@ -76,10 +79,11 @@ export function createRichExtensions(
         ? Table.configure(options.table.table)
         : Table.configure({ resizable: true }),
       TableRow,
-      TableHeader,
-      TableCell,
+      PlainTableHeader,
+      PlainTableCell,
       TableShortcut,
       TableAlignShortcut,
+      TableContextMenu.configure({ messages }),
     );
   }
 

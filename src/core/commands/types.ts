@@ -25,8 +25,19 @@ export const EDITOR_ACTION_IDS = [
   'toggleBlockquote',
   'insertCallout',
   'toggleCodeBlock',
+  'insertMermaid',
   'setHorizontalRule',
   'insertTable',
+  'addRowBefore',
+  'addRowAfter',
+  'addColumnBefore',
+  'addColumnAfter',
+  'deleteRow',
+  'deleteColumn',
+  'deleteTable',
+  'setCellAlign',
+  'setRowAlign',
+  'setColumnAlign',
   'insertImage',
   'insertInlineMath',
   'insertBlockMath',
@@ -39,6 +50,9 @@ export type EditorActionId = (typeof EDITOR_ACTION_IDS)[number];
 
 export type EditorActionPayloadMap = {
   insertTable?: { rows?: number; cols?: number; withHeaderRow?: boolean };
+  setCellAlign?: { align: 'left' | 'center' | 'right' };
+  setRowAlign?: { align: 'left' | 'center' | 'right' };
+  setColumnAlign?: { align: 'left' | 'center' | 'right' };
   insertImage?: { src: string; alt?: string; title?: string };
   insertInlineMath?: { latex?: string };
   insertBlockMath?: { latex?: string };

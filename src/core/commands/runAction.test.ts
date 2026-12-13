@@ -13,6 +13,32 @@ import {
 import { createDefaultExtensions } from '../extensions/defaultExtensions';
 import { EDITOR_ACTION_IDS } from './types';
 
+function alignGrid(editor: Editor): Array<Array<string | null>> {
+  const table = editor.state.doc.firstChild;
+  if (!table || table.type.name !== 'table') {
+    return [];
+  }
+  const rows: Array<Array<string | null>> = [];
+  table.forEach((row) => {
+    const cells: Array<string | null> = [];
+    row.forEach((cell) => {
+      cells.push(typeof cell.attrs.align === 'string' ? cell.attrs.align : null);
+    });
+    rows.push(cells);
+  });
+  return rows;
+}
+
+function countNodes(editor: Editor, type: string): number {
+  let count = 0;
+  editor.state.doc.descendants((node) => {
+    if (node.type.name === type) {
+      count += 1;
+    }
+  });
+  return count;
+}
+
 describe('resolveShortcutBindings', () => {
   it('includes defaults by default', () => {
     expect(resolveShortcutBindings()).toMatchObject(DEFAULT_SHORTCUT_BINDINGS);
@@ -79,6 +105,52 @@ describe('runEditorAction', () => {
       true,
     );
     expect(editor.getHTML()).toContain('<table');
+  });
+
+  it('adds a row, aligns the cell, and deletes the table', () => {
+    expect(canRunEditorAction(editor, 'addRowAfter')).toBe(false);
+    expect(canRunEditorAction(editor, 'setCellAlign')).toBe(false);
+
+    expect(runEditorAction(editor, 'insertTable', { rows: 2, cols: 2 })).toBe(
+      true,
+    );
+    const rowsBefore = countNodes(editor, 'tableRow');
+    expect(runEditorAction(editor, 'addRowBefore')).toBe(true);
+    expect(countNodes(editor, 'tableRow')).toBe(rowsBefore + 1);
+    expect(runEditorAction(editor, 'addColumnAfter')).toBe(true);
+    expect(runEditorAction(editor, 'setCellAlign', { align: 'center' })).toBe(
+      true,
+    );
+    expect(editor.getHTML()).toContain('text-align: center');
+    expect(runEditorAction(editor, 'deleteRow')).toBe(true);
+    expect(runEditorAction(editor, 'deleteColumn')).toBe(true);
+    expect(runEditorAction(editor, 'deleteTable')).toBe(true);
+    expect(editor.getHTML()).not.toContain('<table');
+  });
+
+  it('centers a whole row and a whole column', () => {
+    expect(canRunEditorAction(editor, 'setRowAlign', { align: 'center' })).toBe(
+      false,
+    );
+    expect(runEditorAction(editor, 'insertTable', { rows: 2, cols: 2 })).toBe(
+      true,
+    );
+    expect(runEditorAction(editor, 'setRowAlign', { align: 'center' })).toBe(
+      true,
+    );
+    expect(alignGrid(editor)).toEqual([
+      ['center', 'center'],
+      [null, null],
+    ]);
+
+    expect(editor.commands.goToNextCell()).toBe(true);
+    expect(runEditorAction(editor, 'setColumnAlign', { align: 'right' })).toBe(
+      true,
+    );
+    expect(alignGrid(editor)).toEqual([
+      ['center', 'right'],
+      [null, 'right'],
+    ]);
   });
 
   it('requires src for insertImage', () => {
@@ -175,8 +247,16 @@ describe('canRunEditorAction for all action ids', () => {
     'setHorizontalRule',
     'insertTable',
     'insertCallout',
+    'insertMermaid',
   ] as const)('%s can() returns true', (action) => {
     expect(canRunEditorAction(editor, action)).toBe(true);
+  });
+
+  it('insertMermaid inserts a mermaid code block', () => {
+    expect(runEditorAction(editor, 'insertMermaid')).toBe(true);
+    expect(editor.isActive('codeBlock')).toBe(true);
+    expect(editor.getAttributes('codeBlock').language).toBe('mermaid');
+    expect(editor.getText()).toContain('flowchart');
   });
 
   it('setParagraph can() — depends on current node type', () => {

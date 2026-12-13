@@ -1,10 +1,12 @@
 import { BridgeExtension } from '@10play/tentap-editor';
 import type { Editor } from '@tiptap/core';
-import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
 
 import type { CodeBlockLanguageInput } from '../../core/types';
-import { TenTapMermaidPreview } from '../../core/extensions/tentapMermaidPreview';
-import { CodeBlockEnter } from '../../core/extensions/codeBlockNodeView';
+import { CodeBlockLowlight } from '../../core/extensions/codeBlockLowlight';
+import {
+  CodeBlockEnter,
+  CodeBlockToolbar,
+} from '../../core/extensions/codeBlockNodeView';
 import { applyCodeBlockLanguage } from '../../core/utils/applyCodeBlockLanguage';
 import { insertMermaidCodeBlock } from '../../core/utils/insertMermaidCodeBlock';
 import {
@@ -33,7 +35,7 @@ type CodeBlockBridgeMessage =
       payload: boolean;
     };
 
-/** WebView 内最小功能性样式，主题样式请使用 umean/styles/*.css */
+/** WebView 内最小功能性样式；主题与块顶栏样式见 umean/styles/rich.css */
 const codeBlockBridgeCSS = `
   pre {
     overflow-x: auto;
@@ -43,11 +45,6 @@ const codeBlockBridgeCSS = `
     background: none;
     padding: 0;
     font-size: 0.9em;
-  }
-
-  .mermaid-nodeview--tentap .mermaid-preview,
-  .umean-editor .ProseMirror .mermaid-nodeview--tentap .mermaid-preview {
-    pointer-events: auto;
   }
 `;
 
@@ -71,7 +68,16 @@ export function createCodeBlockBridge(
       lowlight: codeBlockLanguageConfig.lowlight,
       defaultLanguage: codeBlockLanguageConfig.defaultLanguageId,
     }),
-    tiptapExtensionDeps: [TenTapMermaidPreview, CodeBlockEnter],
+    tiptapExtensionDeps: [
+      CodeBlockEnter,
+      CodeBlockToolbar.configure({
+        enabled: true,
+        toolbar: { enabled: true },
+        mermaid: { enabled: true, theme: 'dark' },
+        languages: codeBlockLanguageConfig.languages,
+        aliasToId: codeBlockLanguageConfig.aliasToId,
+      }),
+    ],
     onBridgeMessage: (editor: Editor, message: CodeBlockBridgeMessage) => {
       if (message.type === CodeBlockEditorActionType.ToggleCodeBlock) {
         editor.chain().focus().toggleCodeBlock().run();

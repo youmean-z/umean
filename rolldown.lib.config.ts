@@ -14,10 +14,18 @@ function collectTsEntries(dir: string): Record<string, string> {
       const fullPath = join(current, name);
       if (statSync(fullPath).isDirectory()) {
         walk(fullPath);
-      } else if (name.endsWith('.ts') && !name.endsWith('.test.ts')) {
+      } else if (
+        (name.endsWith('.ts') || name.endsWith('.tsx')) &&
+        !name.endsWith('.test.ts') &&
+        !name.endsWith('.test.tsx')
+      ) {
+        // RN toolbar 以源码形式经 umean/tentap/toolbar 导出，不进 dist
+        if (fullPath.includes(`${join('tentap', 'toolbar')}`)) {
+          continue;
+        }
         const key = relative(srcDir, fullPath)
           .replace(/\\/g, '/')
-          .replace(/\.ts$/, '');
+          .replace(/\.tsx?$/, '');
         entries[key] = fullPath;
       }
     }

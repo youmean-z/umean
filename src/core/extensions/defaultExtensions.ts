@@ -22,6 +22,9 @@ import { KeyboardShortcuts } from './keyboardShortcuts';
 import { LinkExit } from './linkExit';
 import { MarkdownClipboard } from './markdownClipboard';
 import { MediaUpload } from './mediaUpload';
+import { ListEditing, PlainBulletList, PlainOrderedList } from './listBehavior';
+import { PlainBlockquote, PlainListItem } from './plainBlockContent';
+import { PlainContainerGuard } from './plainContainerGuard';
 import { createRichExtensions } from './richExtensions';
 import { SlashCommand } from './slashCommand';
 import { TableAlignShortcut } from './tableAlignShortcut';
@@ -113,6 +116,8 @@ export function createTenTapSupplementalExtensions(
   const extensions: AnyExtension[] = [];
 
   appendMarkdownExtensions(extensions, options);
+  extensions.push(ListEditing);
+  extensions.push(PlainContainerGuard);
   extensions.push(BlockquoteKeys);
   extensions.push(TrailingParagraph);
 
@@ -157,10 +162,18 @@ export function createDefaultExtensions(
   const messages = resolveMessages(options.locale);
 
   if (options.starterKit !== false) {
+    const blockquoteOption = options.starterKit?.blockquote;
+    const listItemOption = options.starterKit?.listItem;
+    const bulletListOption = options.starterKit?.bulletList;
+    const orderedListOption = options.starterKit?.orderedList;
     const starterKitOptions: Partial<StarterKitOptions> = {
       codeBlock: false,
       ...options.starterKit,
       link: resolveStarterKitLink(options),
+      blockquote: false,
+      listItem: false,
+      bulletList: false,
+      orderedList: false,
     };
 
     if (headingPolicyMode === 'chunk') {
@@ -173,6 +186,34 @@ export function createDefaultExtensions(
     }
 
     extensions.push(StarterKit.configure(starterKitOptions));
+    if (blockquoteOption !== false) {
+      extensions.push(
+        blockquoteOption
+          ? PlainBlockquote.configure(blockquoteOption)
+          : PlainBlockquote,
+      );
+    }
+    if (listItemOption !== false) {
+      extensions.push(
+        listItemOption
+          ? PlainListItem.configure(listItemOption)
+          : PlainListItem,
+      );
+    }
+    if (bulletListOption !== false) {
+      extensions.push(
+        bulletListOption
+          ? PlainBulletList.configure(bulletListOption)
+          : PlainBulletList,
+      );
+    }
+    if (orderedListOption !== false) {
+      extensions.push(
+        orderedListOption
+          ? PlainOrderedList.configure(orderedListOption)
+          : PlainOrderedList,
+      );
+    }
     extensions.push(BlockquoteKeys);
     extensions.push(TrailingParagraph);
 
@@ -229,6 +270,8 @@ export function createDefaultExtensions(
   }
 
   appendMarkdownExtensions(extensions, options);
+  extensions.push(ListEditing);
+  extensions.push(PlainContainerGuard);
   appendPolicyExtensions(extensions, options);
 
   return extensions;

@@ -87,8 +87,13 @@ export {
   createCodeBlockEnterPlugin,
   type CodeBlockToolbarOptions,
 } from './extensions/codeBlockNodeView';
+export { CodeBlockLowlight } from './extensions/codeBlockLowlight';
 export { MermaidCodeBlock, type MermaidCodeBlockOptions } from './extensions/mermaidCodeBlock';
 export { TableAlignShortcut } from './extensions/tableAlignShortcut';
+export {
+  TableContextMenu,
+  type TableContextMenuOptions,
+} from './extensions/tableContextMenu';
 export { TableShortcut } from './extensions/tableShortcut';
 export {
   applyHeadingPolicy,
@@ -103,6 +108,7 @@ export {
   parseAlignSuffix,
   normalizeTableAlign,
   applyAlignToTable,
+  applyAlignToAxis,
   findCellAtPos,
   type TableAlign,
 } from './utils/tableUtils';

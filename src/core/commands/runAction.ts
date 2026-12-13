@@ -2,13 +2,65 @@ import type { Editor } from '@tiptap/core';
 import type { ChainedCommands } from '@tiptap/core';
 
 import { isHeading1ToggleAllowed } from '../utils/headingPolicyUtils';
+import {
+  applyAlignToAxis,
+  findCellAtPos,
+  type TableAlign,
+  type TableAlignAxis,
+} from '../utils/tableUtils';
+import { DEFAULT_MERMAID_SOURCE } from '../utils/insertMermaidCodeBlock';
 import type {
   EditorActionId,
   EditorActionPayload,
   EditorActionPayloadMap,
 } from './types';
 
+function mermaidInsertContent() {
+  return {
+    type: 'codeBlock' as const,
+    attrs: { language: 'mermaid' },
+    content: [{ type: 'text' as const, text: DEFAULT_MERMAID_SOURCE }],
+  };
+}
+
 type AnyPayload = EditorActionPayloadMap[keyof EditorActionPayloadMap];
+
+function readAlignPayload(payload?: AnyPayload): TableAlign | null {
+  const align = (payload as { align?: unknown } | undefined)?.align;
+  if (align === 'left' || align === 'center' || align === 'right') {
+    return align;
+  }
+  return null;
+}
+
+function alignAxisAction(axis: TableAlignAxis): ActionDef {
+  return {
+    run: (chain, payload) => {
+      const align = readAlignPayload(payload);
+      return chain.command(({ tr, state, dispatch }) => {
+        if (!align) {
+          return false;
+        }
+        const cell = findCellAtPos(state.selection.$from);
+        if (!cell) {
+          return false;
+        }
+        if (dispatch) {
+          applyAlignToAxis(tr, cell.pos, align, axis);
+          dispatch(tr);
+        }
+        return true;
+      });
+    },
+    can: (editor, payload) => {
+      if (!readAlignPayload(payload)) {
+        return false;
+      }
+      return findCellAtPos(editor.state.selection.$from) !== null;
+    },
+    activeCheck: null,
+  };
+}
 
 // ---- Action definition table ------------------------------------------------
 
@@ -142,6 +194,13 @@ const ACTIONS: Record<EditorActionId, ActionDef> = {
     can: (e) => e.can().toggleCodeBlock(),
     activeCheck: 'codeBlock',
   },
+  insertMermaid: {
+    run: (c) => c.insertContent(mermaidInsertContent()),
+    can: (e) =>
+      Boolean(e.schema.nodes.codeBlock) &&
+      e.can().insertContent(mermaidInsertContent()),
+    activeCheck: null,
+  },
   setHorizontalRule: {
     run: (c) => c.setHorizontalRule(),
     can: (e) => e.can().setHorizontalRule(),
@@ -166,6 +225,57 @@ const ACTIONS: Record<EditorActionId, ActionDef> = {
     },
     activeCheck: null,
   },
+  addRowBefore: {
+    run: (c) => c.addRowBefore(),
+    can: (e) => e.can().addRowBefore(),
+    activeCheck: null,
+  },
+  addRowAfter: {
+    run: (c) => c.addRowAfter(),
+    can: (e) => e.can().addRowAfter(),
+    activeCheck: null,
+  },
+  addColumnBefore: {
+    run: (c) => c.addColumnBefore(),
+    can: (e) => e.can().addColumnBefore(),
+    activeCheck: null,
+  },
+  addColumnAfter: {
+    run: (c) => c.addColumnAfter(),
+    can: (e) => e.can().addColumnAfter(),
+    activeCheck: null,
+  },
+  deleteRow: {
+    run: (c) => c.deleteRow(),
+    can: (e) => e.can().deleteRow(),
+    activeCheck: null,
+  },
+  deleteColumn: {
+    run: (c) => c.deleteColumn(),
+    can: (e) => e.can().deleteColumn(),
+    activeCheck: null,
+  },
+  deleteTable: {
+    run: (c) => c.deleteTable(),
+    can: (e) => e.can().deleteTable(),
+    activeCheck: null,
+  },
+  setCellAlign: {
+    run: (c, p) => {
+      const align = readAlignPayload(p);
+      return c.setCellAttribute('align', align);
+    },
+    can: (e, p) => {
+      const align = readAlignPayload(p);
+      if (!align) {
+        return false;
+      }
+      return e.can().setCellAttribute('align', align);
+    },
+    activeCheck: null,
+  },
+  setRowAlign: alignAxisAction('row'),
+  setColumnAlign: alignAxisAction('column'),
   insertImage: {
     run: (c, p) => {
       const image = p as EditorActionPayloadMap['insertImage'] | undefined;

@@ -84,6 +84,8 @@ export {
   StarterKit,
 } from '../core/index';
 
+/** RN 默认格式栏：`import { UmeanTenTapToolbar } from 'umean/tentap/toolbar'` */
+
 export type {
   DefaultExtensionsOptions,
   HeadingPolicyMode,

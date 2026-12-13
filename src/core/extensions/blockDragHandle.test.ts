@@ -357,7 +357,7 @@ describe('handles on NodeView blocks', () => {
     const handles = [...editor.view.dom.children].filter((el) =>
       el.classList.contains('umean-drag-handle'),
     );
-    expect(handles.length).toBe(3);
+    expect(handles.length).toBe(4);
 
     const math = editor.view.dom.querySelector('.block-math-nodeview');
     const code = editor.view.dom.querySelector('.code-block-nodeview');

@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+## 0.4.0
+
+列表、纯容器和表格编辑。引用、Callout、表格单元格和列表项里只放段落和列表。
+
+### 变更
+
+- 引用、Callout、表格单元格的内容是 `(paragraph | list)+`。列表项以段落开头，后面只能再跟段落或嵌套列表。斜杠和插入命令在放不下时直接拒绝，不再把外层切开。已有笔记若在这些容器里嵌了代码块、表格、图片或公式，打开时可能对不上新 schema。
+- `toggleBulletList` / `toggleOrderedList` / `toggleTaskList`：光标已经在列表里时，再开会嵌套该种列表，而不是把当前列表换成另一种。回车和退格在桌面按键和手机 `beforeinput` 上同一套：有内容时新开同级项；空项再按一次升一层；最外层空项变成正文。
+- TenTap 的引用、列表项和三种列表换成同一套节点。`isBulletListActive` / `isOrderedListActive` / `isTaskListActive` 只认离光标最近的那一层。
+- 代码块：空块 Backspace 拆成段落；有内容且在块首时不拆块。回车插入换行。
+- 块级公式：空块默认源码；空源码且在开头时 Backspace 删整块。上下键进出块。
+- 流程图：进过源码后，光标离开或编辑器失焦才回到图表。上下键要进入预览中的图时先打开源码。`tentapMermaidPreview` 并进 `CodeBlockToolbar`，原导出留空壳。
+- 文末停在图片、表格、分割线或块级公式上时补段落。点两块之间的缝，或最后一块下方的空白，能把光标放进去。
+- Slash 增加「流程图」。菜单打开时回车确认当前项（含手机 `beforeinput`），不再多插一段。当前位置放不下的块不会出现在菜单里。
+
+### 新增
+
+- Web：在单元格上右键，可插入或删除行列、设置当前格对齐、整行居中、整列居中、删除表格。只读和非表格内容不拦截右键。
+- 动作：`addRowBefore`、`addRowAfter`、`addColumnBefore`、`addColumnAfter`、`deleteRow`、`deleteColumn`、`deleteTable`、`setCellAlign`、`setRowAlign`、`setColumnAlign`（`{ align: 'left' | 'center' | 'right' }`），以及 `insertMermaid`。
+- 手机：光标在表格里时，精简栏保留加粗等格式，末尾「表」进入同一组表格操作。
+- `TableBridge`：当前格之前插入行或列，以及 `setRowAlign` / `setColumnAlign`。打包的 `editorHtml` 已含这些消息。
+- `umean/tentap/toolbar` 以源码导出 `UmeanTenTapToolbar`（不打进 `dist`）。`react` 与 `react-native` 为可选 peer。`tentap-demo` 改用这套栏。
+
 ## 0.3.2
 
 ### 修复

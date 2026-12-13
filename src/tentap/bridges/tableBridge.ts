@@ -1,25 +1,42 @@
 import { BridgeExtension } from '@10play/tentap-editor';
 import type { Editor } from '@tiptap/core';
 import { Table } from '@tiptap/extension-table';
-import { TableCell } from '@tiptap/extension-table-cell';
-import { TableHeader } from '@tiptap/extension-table-header';
 import { TableRow } from '@tiptap/extension-table-row';
 
-import { normalizeTableAlign, type TableAlign } from '../../core/utils/tableUtils';
+import { PlainTableCell, PlainTableHeader } from '../../core/extensions/plainBlockContent';
+import {
+  applyAlignToAxis,
+  findCellAtPos,
+  normalizeTableAlign,
+  type TableAlign,
+} from '../../core/utils/tableUtils';
 
 export enum TableEditorActionType {
   InsertTable = 'insert-table',
   DeleteTable = 'delete-table',
+  AddRowBefore = 'add-row-before',
   AddRowAfter = 'add-row-after',
+  AddColumnBefore = 'add-column-before',
   AddColumnAfter = 'add-column-after',
   DeleteRow = 'delete-row',
   DeleteColumn = 'delete-column',
   SetCellAlign = 'set-cell-align',
+  SetRowAlign = 'set-row-align',
+  SetColumnAlign = 'set-column-align',
 }
 
+type TableAlignMessage =
+  | TableEditorActionType.SetCellAlign
+  | TableEditorActionType.SetRowAlign
+  | TableEditorActionType.SetColumnAlign;
+
 type TableBridgeMessage =
-  | { type: Exclude<TableEditorActionType, TableEditorActionType.SetCellAlign> }
-  | { type: TableEditorActionType.SetCellAlign; payload: TableAlign };
+  | { type: Exclude<TableEditorActionType, TableAlignMessage> }
+  | { type: TableEditorActionType.SetCellAlign; payload: TableAlign }
+  | {
+      type: TableEditorActionType.SetRowAlign | TableEditorActionType.SetColumnAlign;
+      payload: TableAlign;
+    };
 
 /** WebView 内最小功能性样式，主题样式请使用 umean/styles/*.css */
 const tableBridgeCSS = `
@@ -45,6 +62,28 @@ const tableBridgeCSS = `
   }
 `;
 
+function alignAxis(
+  editor: Editor,
+  axis: 'row' | 'column',
+  align: TableAlign,
+): void {
+  editor
+    .chain()
+    .focus()
+    .command(({ tr, state, dispatch }) => {
+      const cell = findCellAtPos(state.selection.$from);
+      if (!cell) {
+        return false;
+      }
+      if (dispatch) {
+        applyAlignToAxis(tr, cell.pos, align, axis);
+        dispatch(tr);
+      }
+      return true;
+    })
+    .run();
+}
+
 function readCellAlign(editor: Editor): TableAlign | null {
   if (editor.isActive('tableHeader')) {
     return normalizeTableAlign(editor.getAttributes('tableHeader').align);
@@ -60,7 +99,7 @@ function readCellAlign(editor: Editor): TableAlign | null {
 export const TableBridge = new BridgeExtension({
   forceName: 'tableBridge',
   tiptapExtension: Table.configure({ resizable: false }),
-  tiptapExtensionDeps: [TableRow, TableHeader, TableCell],
+  tiptapExtensionDeps: [TableRow, PlainTableHeader, PlainTableCell],
   onBridgeMessage: (editor: Editor, message: TableBridgeMessage) => {
     switch (message.type) {
       case TableEditorActionType.InsertTable:
@@ -73,8 +112,14 @@ export const TableBridge = new BridgeExtension({
       case TableEditorActionType.DeleteTable:
         editor.chain().focus().deleteTable().run();
         break;
+      case TableEditorActionType.AddRowBefore:
+        editor.chain().focus().addRowBefore().run();
+        break;
       case TableEditorActionType.AddRowAfter:
         editor.chain().focus().addRowAfter().run();
+        break;
+      case TableEditorActionType.AddColumnBefore:
+        editor.chain().focus().addColumnBefore().run();
         break;
       case TableEditorActionType.AddColumnAfter:
         editor.chain().focus().addColumnAfter().run();
@@ -87,6 +132,12 @@ export const TableBridge = new BridgeExtension({
         break;
       case TableEditorActionType.SetCellAlign:
         editor.chain().focus().setCellAttribute('align', message.payload).run();
+        break;
+      case TableEditorActionType.SetRowAlign:
+        alignAxis(editor, 'row', message.payload);
+        break;
+      case TableEditorActionType.SetColumnAlign:
+        alignAxis(editor, 'column', message.payload);
         break;
       default:
         break;
@@ -101,8 +152,12 @@ export const TableBridge = new BridgeExtension({
       sendBridgeMessage({ type: TableEditorActionType.InsertTable }),
     deleteTable: () =>
       sendBridgeMessage({ type: TableEditorActionType.DeleteTable }),
+    addRowBefore: () =>
+      sendBridgeMessage({ type: TableEditorActionType.AddRowBefore }),
     addRowAfter: () =>
       sendBridgeMessage({ type: TableEditorActionType.AddRowAfter }),
+    addColumnBefore: () =>
+      sendBridgeMessage({ type: TableEditorActionType.AddColumnBefore }),
     addColumnAfter: () =>
       sendBridgeMessage({ type: TableEditorActionType.AddColumnAfter }),
     deleteRow: () =>
@@ -114,12 +169,24 @@ export const TableBridge = new BridgeExtension({
         type: TableEditorActionType.SetCellAlign,
         payload: align,
       }),
+    setRowAlign: (align: TableAlign) =>
+      sendBridgeMessage({
+        type: TableEditorActionType.SetRowAlign,
+        payload: align,
+      }),
+    setColumnAlign: (align: TableAlign) =>
+      sendBridgeMessage({
+        type: TableEditorActionType.SetColumnAlign,
+        payload: align,
+      }),
   }),
   extendEditorState: (editor: Editor) => ({
     canInsertTable: editor.can().insertTable(),
     isTableActive: editor.isActive('table'),
     canDeleteTable: editor.can().deleteTable(),
+    canAddRowBefore: editor.can().addRowBefore(),
     canAddRowAfter: editor.can().addRowAfter(),
+    canAddColumnBefore: editor.can().addColumnBefore(),
     canAddColumnAfter: editor.can().addColumnAfter(),
     canDeleteRow: editor.can().deleteRow(),
     canDeleteColumn: editor.can().deleteColumn(),

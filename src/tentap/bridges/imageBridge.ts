@@ -48,6 +48,8 @@ export const ImageBridge = new BridgeExtension({
         payload: src,
       }),
   }),
-  extendEditorState: () => ({}),
+  extendEditorState: (editor: Editor) => ({
+    isImageActive: editor.isActive('image'),
+  }),
   extendCSS: imageBridgeCSS,
 });

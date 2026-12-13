@@ -19,16 +19,25 @@ import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import mermaid from 'mermaid';
 
-import { TenTapMermaidPreview } from '../extensions/tentapMermaidPreview';
 import {
   resetMermaidInitializedForTests,
   resetMermaidNodeViewsForTests,
 } from '../extensions/mermaidCodeBlock';
+import { CodeBlockEnter, CodeBlockToolbar } from '../extensions/codeBlockNodeView';
 import {
   isMermaidCodeBlockActive,
   isMermaidPreviewActive,
   setMermaidPreview,
 } from './setMermaidPreview';
+
+const mermaidExtensions = [
+  StarterKit,
+  CodeBlockEnter,
+  CodeBlockToolbar.configure({
+    toolbar: { enabled: true },
+    mermaid: { enabled: true, theme: 'dark' },
+  }),
+];
 
 beforeEach(() => {
   resetMermaidInitializedForTests();
@@ -40,7 +49,7 @@ function flushMicrotasks(): Promise<void> {
   return new Promise((resolve) => queueMicrotask(resolve));
 }
 
-describe('TenTap mermaid preview', () => {
+describe('Mermaid preview (shared NodeView)', () => {
   let editor: Editor;
   let root: HTMLDivElement;
 
@@ -49,13 +58,13 @@ describe('TenTap mermaid preview', () => {
     root?.remove();
   });
 
-  it('renders a chart without the web toolbar and can switch to source', async () => {
+  it('renders chart with web toolbar and can switch to source', async () => {
     root = document.createElement('div');
     document.body.appendChild(root);
 
     editor = new Editor({
       element: root,
-      extensions: [StarterKit, TenTapMermaidPreview],
+      extensions: mermaidExtensions,
       content: {
         type: 'doc',
         content: [
@@ -76,8 +85,8 @@ describe('TenTap mermaid preview', () => {
 
     const nodeview = root.querySelector('.mermaid-nodeview') as HTMLElement;
     expect(nodeview).not.toBeNull();
-    expect(root.querySelector('.mermaid-toolbar')).toBeNull();
-    expect(nodeview.classList.contains('mermaid-nodeview--tentap')).toBe(true);
+    expect(root.querySelector('.mermaid-toolbar')).not.toBeNull();
+    expect(nodeview.classList.contains('mermaid-nodeview--tentap')).toBe(false);
     expect(nodeview.classList.contains('mermaid-nodeview--preview')).toBe(true);
     expect(isMermaidPreviewActive(editor)).toBe(true);
 

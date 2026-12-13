@@ -1,6 +1,6 @@
 {
   "name": "umean",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "TipTap WYSIWYG editor core — Web, Electron & TenTap",
   "type": "module",
   "main": "./dist/index.js",
@@ -22,6 +22,11 @@
       "types": "./dist/tentap/index.d.ts",
       "import": "./dist/tentap/index.js"
     },
+    "./tentap/toolbar": {
+      "types": "./src/tentap/toolbar/index.tsx",
+      "react-native": "./src/tentap/toolbar/index.tsx",
+      "default": "./src/tentap/toolbar/index.tsx"
+    },
     "./tentap/editor-html": {
       "import": "./tentap/editor-web/build/editorHtml.ts"
     },
@@ -31,7 +36,8 @@
   "files": [
     "dist",
     "styles",
-    "tentap/editor-web"
+    "tentap/editor-web",
+    "src/tentap/toolbar"
   ],
   "scripts": {
     "build": "rolldown -c rolldown.lib.config.ts && tsc --emitDeclarationOnly",
@@ -115,13 +121,21 @@
     "@10play/tentap-editor": "^1.0.0",
     "@tiptap/core": "^3.0.0",
     "@tiptap/pm": "^3.0.0",
-    "@tiptap/react": "^3.0.0"
+    "@tiptap/react": "^3.0.0",
+    "react": ">=18",
+    "react-native": ">=0.73"
   },
   "peerDependenciesMeta": {
     "@10play/tentap-editor": {
       "optional": true
     },
     "@tiptap/react": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-native": {
       "optional": true
     }
   }

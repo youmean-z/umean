@@ -150,6 +150,7 @@
 
 .umean-editor .ProseMirror ul,
 .umean-editor .ProseMirror ol {
+  margin: 0;
   padding-left: 1.5rem;
 }
 
@@ -168,22 +169,44 @@
 
 .umean-editor .ProseMirror ul[data-type='taskList'] {
   list-style: none;
-  padding: 0;
+  margin: 0.65em 0;
+  padding-left: 0;
 }
 
 .umean-editor .ProseMirror ul[data-type='taskList'] > li {
   display: flex;
   align-items: flex-start;
-  gap: 0.5rem;
 }
 
-.umean-editor .ProseMirror ul[data-type='taskList'] li > label {
-  flex: 0 0 auto;
+.umean-editor .ProseMirror ul[data-type='taskList'] > li + li {
+  margin-top: 0.65em;
+}
+
+.umean-editor .ProseMirror ul[data-type='taskList'] > li > label {
+  flex: 0 0 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.75em;
   user-select: none;
 }
 
-.umean-editor .ProseMirror ul[data-type='taskList'] li > div {
+.umean-editor .ProseMirror ul[data-type='taskList'] > li > div {
   flex: 1 1 auto;
+  min-width: 0;
+}
+
+.umean-editor .ProseMirror ul[data-type='taskList'] > li > label input {
+  margin: 0;
+}
+
+.umean-editor .ProseMirror ul[data-type='taskList'] li > div > :first-child {
+  margin-top: 0;
+}
+
+.umean-editor .ProseMirror ul[data-type='taskList'] li > div > :last-child {
+  margin-bottom: 0;
 }
 
 .umean-editor .ProseMirror table {
@@ -313,6 +336,7 @@
   font-size: var(--umean-panel-source-size);
   line-height: var(--umean-panel-source-line-height);
   color: inherit;
+  caret-color: currentColor;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -332,6 +356,7 @@
   font-family: var(--umean-panel-source-font);
   font-size: var(--umean-panel-source-size);
   line-height: var(--umean-panel-source-line-height);
+  caret-color: currentColor;
   box-sizing: border-box;
 }
 
@@ -685,6 +710,46 @@
 .umean-slash-item:hover,
 .umean-slash-item.is-active {
   background: #e2e8f0;
+}
+
+/* 表格右键菜单（portal 到 body） */
+.umean-table-menu {
+  box-sizing: border-box;
+  min-width: 180px;
+  padding: 0.35rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+
+.umean-table-menu-item {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0.45rem 0.6rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #0f172a;
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.umean-table-menu-item:hover:not(:disabled),
+.umean-table-menu-item.is-active {
+  background: #e2e8f0;
+}
+
+.umean-table-menu-item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.umean-table-menu-item.is-danger {
+  color: #b91c1c;
 }
 
 /* --------------------------------------------------------------------------

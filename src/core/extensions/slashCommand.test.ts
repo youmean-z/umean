@@ -5,6 +5,25 @@ import { filterSlashItems, getDefaultSlashItems } from '../commands/slashItems';
 import { createDefaultExtensions } from './defaultExtensions';
 import { findSlashMatch, slashPluginKey } from './slashCommand';
 
+function pressKey(editor: Editor, key: string): boolean {
+  return (
+    editor.view.someProp('handleKeyDown', (handler) =>
+      handler(editor.view, new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })),
+    ) ?? false
+  );
+}
+
+function cell(type: 'tableHeader' | 'tableCell', text: string) {
+  return {
+    type,
+    content: [
+      text
+        ? { type: 'paragraph', content: [{ type: 'text', text }] }
+        : { type: 'paragraph' },
+    ],
+  };
+}
+
 describe('filterSlashItems', () => {
   it('filters by chinese keyword', () => {
     const items = [
@@ -129,6 +148,178 @@ describe('SlashCommand', () => {
     expect(handled).toBe(true);
     expect(editor.getHTML()).toContain('<hr');
     expect(editor.getText()).not.toContain('/hr');
+  });
+
+  it('ArrowDown and Enter in a list stay with the slash menu', () => {
+    editor.commands.setContent({
+      type: 'doc',
+      content: [
+        {
+          type: 'bulletList',
+          content: [
+            {
+              type: 'listItem',
+              content: [{ type: 'paragraph', content: [{ type: 'text', text: '/' }] }],
+            },
+          ],
+        },
+      ],
+    });
+    let slashPos = -1;
+    editor.state.doc.descendants((node, pos) => {
+      if (slashPos < 0 && node.isText && node.text === '/') {
+        slashPos = pos + 1;
+      }
+    });
+    editor.commands.setTextSelection(slashPos);
+    const before = slashPluginKey.getState(editor.state);
+    expect(before?.active).toBe(true);
+    const moved = pressKey(editor, 'ArrowDown');
+    expect(moved).toBe(true);
+    expect(slashPluginKey.getState(editor.state)?.activeIndex).toBe(
+      ((before?.activeIndex ?? 0) + 1) % (before?.items.length ?? 1),
+    );
+    expect(editor.state.doc.firstChild?.childCount).toBe(1);
+
+    const slash = slashPluginKey.getState(editor.state);
+    const orderedIndex = slash?.items.findIndex((item) => item.action === 'toggleOrderedList') ?? -1;
+    expect(orderedIndex).toBeGreaterThanOrEqual(0);
+    editor.view.dispatch(editor.state.tr.setMeta(slashPluginKey, { activeIndex: orderedIndex }));
+    expect(pressKey(editor, 'Enter')).toBe(true);
+    const item = editor.state.doc.firstChild?.firstChild;
+    expect(item?.childCount).toBe(2);
+    expect(item?.child(1).type.name).toBe('orderedList');
+    expect(editor.getText()).not.toContain('/');
+  });
+
+  it('mobile beforeinput Enter in a list confirms the slash item', () => {
+    editor.commands.setContent({
+      type: 'doc',
+      content: [
+        {
+          type: 'bulletList',
+          content: [
+            {
+              type: 'listItem',
+              content: [{ type: 'paragraph', content: [{ type: 'text', text: '/' }] }],
+            },
+          ],
+        },
+      ],
+    });
+    let slashPos = -1;
+    editor.state.doc.descendants((node, pos) => {
+      if (slashPos < 0 && node.isText && node.text === '/') {
+        slashPos = pos + 1;
+      }
+    });
+    editor.commands.setTextSelection(slashPos);
+    const slash = slashPluginKey.getState(editor.state);
+    const orderedIndex = slash?.items.findIndex((item) => item.action === 'toggleOrderedList') ?? -1;
+    editor.view.dispatch(editor.state.tr.setMeta(slashPluginKey, { activeIndex: orderedIndex }));
+    const event = new InputEvent('beforeinput', {
+      inputType: 'insertParagraph',
+      cancelable: true,
+      bubbles: true,
+    });
+    const handled =
+      editor.view.someProp('handleDOMEvents', (handlers) =>
+        handlers.beforeinput?.(editor.view, event),
+      ) ?? false;
+    expect(handled).toBe(true);
+    expect(event.defaultPrevented).toBe(true);
+    expect(editor.state.doc.firstChild?.firstChild?.child(1).type.name).toBe('orderedList');
+  });
+
+  it('Enter on the same list nests it and ignores the following paragraph input', () => {
+    editor.commands.setContent({
+      type: 'doc',
+      content: [
+        {
+          type: 'bulletList',
+          content: [
+            {
+              type: 'listItem',
+              content: [
+                { type: 'paragraph', content: [{ type: 'text', text: '外层' }] },
+                { type: 'paragraph', content: [{ type: 'text', text: '/' }] },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    let slashPos = -1;
+    editor.state.doc.descendants((node, pos) => {
+      if (slashPos < 0 && node.isText && node.text === '/') {
+        slashPos = pos + 1;
+      }
+    });
+    editor.commands.setTextSelection(slashPos);
+    const slash = slashPluginKey.getState(editor.state);
+    const bulletIndex = slash?.items.findIndex((item) => item.action === 'toggleBulletList') ?? -1;
+    expect(bulletIndex).toBeGreaterThanOrEqual(0);
+    editor.view.dispatch(editor.state.tr.setMeta(slashPluginKey, { activeIndex: bulletIndex }));
+    expect(pressKey(editor, 'Enter')).toBe(true);
+    const host = editor.state.doc.firstChild?.firstChild;
+    expect(host?.childCount).toBe(2);
+    expect(host?.child(0).textContent).toBe('外层');
+    expect(host?.child(1).type.name).toBe('bulletList');
+    const afterEnter = editor.getJSON();
+    const event = new InputEvent('beforeinput', {
+      inputType: 'insertParagraph',
+      cancelable: true,
+      bubbles: true,
+    });
+    const handled =
+      editor.view.someProp('handleDOMEvents', (handlers) =>
+        handlers.beforeinput?.(editor.view, event),
+      ) ?? false;
+    expect(handled).toBe(true);
+    expect(event.defaultPrevented).toBe(true);
+    expect(editor.getJSON()).toEqual(afterEnter);
+    expect(editor.state.selection.$from.node(-2).type.name).toBe('bulletList');
+  });
+
+  it('ArrowUp and ArrowDown in a table stay with the slash menu', () => {
+    editor.commands.setContent({
+      type: 'doc',
+      content: [
+        {
+          type: 'table',
+          content: [
+            {
+              type: 'tableRow',
+              content: [
+                cell('tableHeader', '/'),
+                cell('tableHeader', ''),
+              ],
+            },
+            {
+              type: 'tableRow',
+              content: [cell('tableCell', '下'), cell('tableCell', '')],
+            },
+          ],
+        },
+      ],
+    });
+    let slashPos = -1;
+    editor.state.doc.descendants((node, pos) => {
+      if (slashPos < 0 && node.isText && node.text === '/') {
+        slashPos = pos + 1;
+      }
+    });
+    editor.commands.setTextSelection(slashPos);
+    const before = slashPluginKey.getState(editor.state);
+    expect(before?.active).toBe(true);
+    const cellBefore = editor.state.selection.$from.before(editor.state.selection.$from.depth - 1);
+    expect(pressKey(editor, 'ArrowDown')).toBe(true);
+    expect(pressKey(editor, 'ArrowUp')).toBe(true);
+    expect(slashPluginKey.getState(editor.state)?.activeIndex).toBe(before?.activeIndex);
+    expect(editor.state.selection.$from.before(editor.state.selection.$from.depth - 1)).toBe(
+      cellBefore,
+    );
+    expect(editor.state.doc.textContent).toContain('/');
   });
 
   it('renders DOM menu while active', () => {

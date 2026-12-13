@@ -1,3 +1,4 @@
+import type { Node } from '@tiptap/core';
 import { describe, it, expect, vi } from 'vitest';
 
 // Mock @10play/tentap-editor to avoid react-native Flow syntax parsing issue.
@@ -29,6 +30,34 @@ vi.mock('@10play/tentap-editor', () => {
       cloned.config = config;
       return cloned;
     }
+
+    extendExtension(config: any): BridgeExtension {
+      const cloned = new BridgeExtension({
+        forceName: this.forceName,
+        name: this.name,
+        tiptapExtension: this.tiptapExtension,
+        extendEditorInstance: this.extendEditorInstance,
+        extendEditorState: this.extendEditorState,
+        onBridgeMessage: this.onBridgeMessage,
+        extendCSS: this.extendCSS,
+        tiptapExtensionDeps: this.tiptapExtensionDeps,
+      });
+      cloned.extendConfig = config;
+      return cloned;
+    }
+
+    clone(): BridgeExtension {
+      return new BridgeExtension({
+        forceName: this.forceName,
+        name: this.name,
+        tiptapExtension: this.tiptapExtension,
+        extendEditorInstance: this.extendEditorInstance,
+        extendEditorState: this.extendEditorState,
+        onBridgeMessage: this.onBridgeMessage,
+        extendCSS: this.extendCSS,
+        tiptapExtensionDeps: this.tiptapExtensionDeps,
+      });
+    }
   }
 
   const PlaceholderBridge = new BridgeExtension({
@@ -47,6 +76,13 @@ vi.mock('@10play/tentap-editor', () => {
     new BridgeExtension({ name: 'bold', tiptapExtension: { name: 'bold' } }),
     new BridgeExtension({ name: 'italic', tiptapExtension: { name: 'italic' } }),
     new BridgeExtension({ name: 'bulletList', tiptapExtension: { name: 'bulletList' } }),
+    new BridgeExtension({ name: 'blockquote', tiptapExtension: { name: 'blockquote' } }),
+    new BridgeExtension({ name: 'listItem', tiptapExtension: { name: 'listItem' } }),
+    new BridgeExtension({
+      name: 'taskList',
+      tiptapExtension: { name: 'taskList' },
+      tiptapExtensionDeps: [{ name: 'taskItem' }],
+    }),
     new BridgeExtension({ name: 'history', tiptapExtension: { name: 'history' } }),
   ];
 
@@ -190,6 +226,30 @@ describe('createTenTapBridges', () => {
     });
   });
 
+  it('limits blockquote children to paragraphs and lists', () => {
+    const bridges = createTenTapBridges();
+    const quote = bridges.find((b: any) => b.name === 'blockquote');
+    expect(quote?.extendConfig).toEqual({ content: '(paragraph | list)+' });
+  });
+
+  it('limits list items to paragraphs and nested lists', () => {
+    const bridges = createTenTapBridges();
+    const item = bridges.find((bridge) => bridge.name === 'listItem');
+    const listNode = item?.tiptapExtension as Node | undefined;
+    expect(listNode?.config.content).toBe('paragraph (paragraph | list)*');
+
+    const task = bridges.find((bridge) => bridge.name === 'taskList');
+    const taskNode = task?.tiptapExtensionDeps?.[0] as Node | undefined;
+    const taskContent = taskNode?.config.content;
+    expect(typeof taskContent).toBe('function');
+    if (typeof taskContent !== 'function') {
+      return;
+    }
+    expect(taskContent.call({ options: { nested: true } } as never)).toBe(
+      'paragraph (paragraph | list)*',
+    );
+  });
+
   it('disables table column resize for touch', () => {
     const bridges = createTenTapBridges();
     const table = bridges.find((b: any) => b.forceName === 'tableBridge');
@@ -204,11 +264,15 @@ describe('createTenTapBridges', () => {
     expect(instance).toMatchObject({
       insertTable: expect.any(Function),
       deleteTable: expect.any(Function),
+      addRowBefore: expect.any(Function),
       addRowAfter: expect.any(Function),
+      addColumnBefore: expect.any(Function),
       addColumnAfter: expect.any(Function),
       deleteRow: expect.any(Function),
       deleteColumn: expect.any(Function),
       setCellAlign: expect.any(Function),
+      setRowAlign: expect.any(Function),
+      setColumnAlign: expect.any(Function),
     });
   });
 
