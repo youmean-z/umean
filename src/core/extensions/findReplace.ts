@@ -16,6 +16,11 @@ export interface FindReplacePluginState {
   /** 当前高亮项下标；无匹配时为 -1 */
   activeIndex: number;
   decorations: DecorationSet;
+  /**
+   * 这次命令要选中的范围。装饰更新后 DOM 选区可能被收成光标，视图里再放回去。
+   * 放回去之后清空。
+   */
+  pendingSelection: FindMatch | null;
 }
 
 export interface SetFindQueryOptions {
@@ -40,10 +45,17 @@ export interface FindReplaceOptions {
 }
 
 type FindReplaceMeta =
-  | { type: 'setQuery'; query: string; caseSensitive: boolean; from: number }
+  | {
+      type: 'setQuery';
+      query: string;
+      caseSensitive: boolean;
+      from: number;
+      select: boolean;
+    }
   | { type: 'clear' }
   | { type: 'setActiveIndex'; index: number }
-  | { type: 'refresh'; from: number };
+  | { type: 'refresh'; from: number }
+  | { type: 'clearPendingSelection' };
 
 export const findReplacePluginKey = new PluginKey<FindReplacePluginState>(
   'umeanFindReplace',
@@ -55,6 +67,7 @@ const EMPTY_STATE: FindReplacePluginState = {
   matches: [],
   activeIndex: -1,
   decorations: DecorationSet.empty,
+  pendingSelection: null,
 };
 
 function escapeRegExp(value: string): string {
@@ -163,6 +176,7 @@ function createState(
       matchClass,
       currentMatchClass,
     ),
+    pendingSelection: null,
   };
 }
 
@@ -240,6 +254,7 @@ export const FindReplace = Extension.create<FindReplaceOptions>({
             query,
             caseSensitive,
             from,
+            select,
           } satisfies FindReplaceMeta);
 
           if (select && next.activeIndex >= 0) {
@@ -429,8 +444,12 @@ export const FindReplace = Extension.create<FindReplaceOptions>({
               return { ...EMPTY_STATE };
             }
 
+            if (meta?.type === 'clearPendingSelection') {
+              return { ...value, pendingSelection: null };
+            }
+
             if (meta?.type === 'setQuery') {
-              return createState(
+              const next = createState(
                 tr.doc,
                 meta.query,
                 meta.caseSensitive,
@@ -438,6 +457,10 @@ export const FindReplace = Extension.create<FindReplaceOptions>({
                 matchClass,
                 currentMatchClass,
               );
+              const pending = meta.select
+                ? (next.matches[next.activeIndex] ?? null)
+                : null;
+              return { ...next, pendingSelection: pending };
             }
 
             if (meta?.type === 'setActiveIndex') {
@@ -451,6 +474,7 @@ export const FindReplace = Extension.create<FindReplaceOptions>({
               return {
                 ...value,
                 activeIndex: index,
+                pendingSelection: value.matches[index] ?? null,
                 decorations: buildDecorations(
                   tr.doc,
                   value.matches,
@@ -488,6 +512,41 @@ export const FindReplace = Extension.create<FindReplaceOptions>({
           decorations(state) {
             return findReplacePluginKey.getState(state)?.decorations;
           },
+        },
+        view() {
+          let restoring = false;
+          return {
+            update(editorView) {
+              if (restoring) {
+                return;
+              }
+              const pluginState = findReplacePluginKey.getState(editorView.state);
+              const target = pluginState?.pendingSelection;
+              if (!target) {
+                return;
+              }
+              restoring = true;
+              try {
+                let tr = editorView.state.tr.setMeta(findReplacePluginKey, {
+                  type: 'clearPendingSelection',
+                } satisfies FindReplaceMeta);
+                const { selection } = editorView.state;
+                if (selection.from !== target.from || selection.to !== target.to) {
+                  const max = editorView.state.doc.content.size;
+                  const from = Math.max(0, Math.min(target.from, max));
+                  const to = Math.max(from, Math.min(target.to, max));
+                  if (to > from) {
+                    tr = tr.setSelection(
+                      TextSelection.create(editorView.state.doc, from, to),
+                    );
+                  }
+                }
+                editorView.dispatch(tr);
+              } finally {
+                restoring = false;
+              }
+            },
+          };
         },
       }),
     ];

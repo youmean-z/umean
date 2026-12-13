@@ -92,7 +92,7 @@ describe('applyLinkHref', () => {
     createEditor();
     editor.commands.setTextSelection({ from: 1, to: 6 });
     applyLinkHref(editor, 'example.com');
-    editor.commands.insertContent('x');
+    editor.view.dispatch(editor.state.tr.insertText('x'));
     expect(editor.getHTML()).toContain('</a>x');
     expect(editor.getText()).toBe('hellox');
   });

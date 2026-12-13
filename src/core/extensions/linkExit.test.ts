@@ -42,7 +42,7 @@ describe('LinkExit', () => {
     expect(isAtEndOfLink(editor.state)).toBe(true);
     expect(editor.commands.exitLink()).toBe(true);
 
-    editor.commands.insertContent(' world');
+    editor.view.dispatch(editor.state.tr.insertText(' world'));
     const html = editor.getHTML();
     expect(html).toContain('href="https://example.com"');
     expect(html).toContain('>hello</a>');
