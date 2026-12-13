@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.4.1
+
+### Added
+
+- `createTenTapEditorHtml({ theme: 'light' | 'dark' })` stamps `data-theme` on the WebView document's `<html>` so the first frame is already light or dark. The bundled page background uses `--umean-surface`.
+
 ## 0.4.0
 
 Lists, plain containers, and table editing. Blockquotes, callouts, table cells, and list items now hold paragraphs and lists only.

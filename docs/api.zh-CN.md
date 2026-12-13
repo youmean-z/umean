@@ -12,7 +12,7 @@
 | `umean/core` | 无头转换、扩展、动作 ID、类型 |
 | `umean/tentap` | `createTenTapBridges` |
 | `umean/tentap/toolbar` | `UmeanTenTapToolbar`（源码，需 `react` / `react-native`） |
-| `umean/tentap/editor-html` | WebView HTML 字符串 |
+| `umean/tentap/editor-html` | `editorHtml`、`createTenTapEditorHtml({ theme })` |
 | `umean/styles/rich.css` | 参考主题（含亮/暗变量） |
 | `umean/styles/rich-minimal.css` | 仅布局，无主题色 |
 
@@ -202,7 +202,9 @@ const html = jsonToHTML(json);
 
 ```ts
 import { createTenTapBridges } from 'umean/tentap';
-import { editorHtml } from 'umean/tentap/editor-html';
+import { createTenTapEditorHtml, editorHtml } from 'umean/tentap/editor-html';
+
+const source = createTenTapEditorHtml({ theme: 'dark' }); // 或 editorHtml（亮色）
 
 createTenTapBridges({
   headingPolicy: { mode: 'document' }, // free | document | chunk

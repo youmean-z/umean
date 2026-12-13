@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.4.1
+
+### 新增
+
+- `createTenTapEditorHtml({ theme: 'light' | 'dark' })`：把 `data-theme` 写进 WebView 页面的 `<html>`，第一帧即亮色或暗色。打包页的底色使用 `--umean-surface`。
+
 ## 0.4.0
 
 列表、纯容器和表格编辑。引用、Callout、表格单元格和列表项里只放段落和列表。

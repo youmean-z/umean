@@ -1,6 +1,6 @@
 {
   "name": "umean",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "TipTap WYSIWYG editor core — Web, Electron & TenTap",
   "type": "module",
   "main": "./dist/index.js",
@@ -28,7 +28,8 @@
       "default": "./src/tentap/toolbar/index.tsx"
     },
     "./tentap/editor-html": {
-      "import": "./tentap/editor-web/build/editorHtml.ts"
+      "types": "./tentap/editor-web/index.ts",
+      "import": "./tentap/editor-web/index.ts"
     },
     "./styles/rich.css": "./styles/rich.css",
     "./styles/rich-minimal.css": "./styles/rich-minimal.css"

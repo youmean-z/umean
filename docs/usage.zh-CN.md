@@ -38,7 +38,7 @@ const core = createEditor({
 
 ## 主题
 
-在 `<html>` 上设 `data-theme="light"` 或 `"dark"`（默认亮色；不设 `data-theme` 也是亮色）。Slash 菜单 portal 到 `body`，不要只改编辑器容器。
+在 `<html>` 上设 `data-theme="light"` 或 `"dark"`（默认亮色；不设 `data-theme` 也是亮色）。Slash 菜单 portal 到 `body`，不要只改编辑器容器。TenTap 用 `createTenTapEditorHtml({ theme: 'dark' })` 当 `customSource`，属性在页面第一帧就在。加载后再改，表格会先闪亮色。
 
 ```ts
 document.documentElement.dataset.theme = 'dark';
