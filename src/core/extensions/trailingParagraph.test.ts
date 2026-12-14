@@ -310,4 +310,50 @@ describe('TrailingParagraph', () => {
     expect(editor.state.doc.child(2).type.name).toBe('image');
     expect(editor.state.selection.$from.parent.type.name).toBe('paragraph');
   });
+
+  it('does not insert a paragraph from a gap click or Enter while readonly', () => {
+    createEditor({
+      type: 'doc',
+      content: [
+        { type: 'image', attrs: { src: 'https://example.com/a.png' } },
+        { type: 'image', attrs: { src: 'https://example.com/b.png' } },
+      ],
+    });
+
+    editor.setEditable(false);
+    const paragraphsBefore = countType(editor, 'paragraph');
+    const pos = imagePos(editor);
+    editor.view.dispatch(
+      editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, pos)),
+    );
+
+    editor.view.dom.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+    );
+    editor.view.dom.dispatchEvent(
+      new InputEvent('beforeinput', {
+        inputType: 'insertParagraph',
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    const event = new MouseEvent('click', { clientX: 0, clientY: 0, button: 0 });
+    editor.view.someProp('handleClick', (handler) => handler(editor.view, pos, event));
+
+    expect(countType(editor, 'paragraph')).toBe(paragraphsBefore);
+    expect(editor.state.doc.child(0).type.name).toBe('image');
+    expect(editor.state.doc.child(1).type.name).toBe('image');
+  });
+
+  it('still restores a trailing paragraph after setContent while readonly', () => {
+    createEditor('<p>hello</p>');
+    editor.setEditable(false);
+    editor.commands.setContent({
+      type: 'doc',
+      content: [{ type: 'image', attrs: { src: 'https://example.com/a.png' } }],
+    });
+
+    expect(editor.state.doc.lastChild?.type.name).toBe('paragraph');
+    expect(needsTrailingParagraph(editor.state.doc)).toBe(false);
+  });
 });

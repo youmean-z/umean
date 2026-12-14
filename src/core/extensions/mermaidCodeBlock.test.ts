@@ -673,6 +673,60 @@ describe('Mermaid NodeView in editor', () => {
     div.remove();
   });
 
+  it('shows mermaid source while readonly without accepting edits', async () => {
+    const div = document.createElement('div');
+    document.body.appendChild(div);
+
+    const editor = new Editor({
+      element: div,
+      extensions: mermaidEditorExtensions,
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'codeBlock',
+            attrs: { language: 'mermaid' },
+            content: [{ type: 'text', text: 'graph TD\n  A --> B' }],
+          },
+        ],
+      },
+    });
+
+    await flushMicrotasks();
+    await flushMicrotasks();
+
+    editor.setEditable(false);
+    const nodeview = div.querySelector('.mermaid-nodeview') as HTMLElement;
+    expect(nodeview.classList.contains('mermaid-nodeview--preview')).toBe(true);
+
+    const sourceButton = Array.from(div.querySelectorAll('.mermaid-toolbar__button')).find(
+      (button) => button.textContent === '源码',
+    );
+    const previewButton = Array.from(div.querySelectorAll('.mermaid-toolbar__button')).find(
+      (button) => button.textContent === '图表',
+    );
+
+    sourceButton?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => resolve(undefined));
+    });
+
+    expect(nodeview.classList.contains('mermaid-nodeview--code')).toBe(true);
+    const code = div.querySelector('.mermaid-source code') as HTMLElement;
+    expect(code.getAttribute('contenteditable')).toBe('false');
+    expect(editor.getText()).toContain('A --> B');
+
+    previewButton?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    expect(nodeview.classList.contains('mermaid-nodeview--preview')).toBe(true);
+
+    sourceButton?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    expect(nodeview.classList.contains('mermaid-nodeview--code')).toBe(true);
+    expect(editor.state.doc.firstChild?.textContent).toBe('graph TD\n  A --> B');
+
+    editor.destroy();
+    div.remove();
+  });
+
   describe('copy button', () => {
     let writeText: ReturnType<typeof vi.fn>;
 

@@ -227,6 +227,11 @@ function createDragHandle(
     // 阻止冒泡到 ProseMirror 默认 dragstart，避免重复序列化 / 环境缺 files 时报错
     event.stopPropagation();
 
+    if (!view.editable) {
+      event.preventDefault();
+      return;
+    }
+
     const widgetPos = typeof getPos === 'function' ? getPos() : undefined;
     if (widgetPos == null) {
       event.preventDefault();
@@ -318,10 +323,12 @@ class BlockDropIndicatorView {
     view.dom.addEventListener('dragleave', this.onDragLeave);
     view.dom.addEventListener('dragend', this.onDragEnd);
     view.dom.addEventListener('drop', this.onDrop);
+    this.syncHandleVisibility();
     this.syncActive();
   }
 
   update(): void {
+    this.syncHandleVisibility();
     this.syncActive();
     if (this.active && this.dropPos != null) {
       this.updateOverlay(this.dropPos);
@@ -335,6 +342,14 @@ class BlockDropIndicatorView {
     this.view.dom.removeEventListener('drop', this.onDrop);
     this.clearIndicator();
     this.view.dom.classList.remove('umean-block-dragging');
+  }
+
+  private syncHandleVisibility(): void {
+    const visible = this.view.editable;
+    this.view.dom.querySelectorAll<HTMLElement>('.umean-drag-handle').forEach((handle) => {
+      handle.hidden = !visible;
+      handle.draggable = visible;
+    });
   }
 
   private syncActive(): void {
@@ -521,6 +536,10 @@ export const BlockDragHandle = Extension.create<BlockDragHandleOptions>({
             );
           },
           handleDrop(view, event, _slice, _moved) {
+            if (!view.editable) {
+              return false;
+            }
+
             const pluginState = blockDragHandlePluginKey.getState(view.state);
             if (pluginState?.draggingFrom == null) {
               return false;

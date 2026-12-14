@@ -152,7 +152,7 @@ export const MediaUpload = Extension.create<MediaUploadOptions>({
         key: mediaUploadPluginKey,
         props: {
           handlePaste(view: EditorView, event: ClipboardEvent) {
-            if (options.enablePaste === false || !options.onImageUpload) {
+            if (!view.editable || options.enablePaste === false || !options.onImageUpload) {
               return false;
             }
 
@@ -167,7 +167,7 @@ export const MediaUpload = Extension.create<MediaUploadOptions>({
             return true;
           },
           handleDrop(view: EditorView, event: DragEvent) {
-            if (options.enableDrop === false) {
+            if (!view.editable || options.enableDrop === false) {
               return false;
             }
 

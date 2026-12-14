@@ -225,6 +225,58 @@ describe('CodeBlockToolbar NodeView in editor', () => {
     div.remove();
   });
 
+  it('does not edit code or change language while readonly, but copy still works', async () => {
+    const div = document.createElement('div');
+    document.body.appendChild(div);
+
+    const editor = new Editor({
+      element: div,
+      extensions: createToolbarEditorExtensions([
+        'javascript',
+        { id: 'python', grammar: python, label: 'Python' },
+      ]),
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'codeBlock',
+            attrs: { language: 'javascript' },
+            content: [{ type: 'text', text: 'const x = 1' }],
+          },
+        ],
+      },
+    });
+
+    editor.setEditable(false);
+
+    const code = div.querySelector('.code-block-source code') as HTMLElement;
+    expect(code.getAttribute('contenteditable')).toBe('false');
+
+    const trigger = div.querySelector(
+      '.code-block-toolbar__lang-trigger',
+    ) as HTMLButtonElement;
+    trigger.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    expect(document.body.querySelector('.code-block-toolbar__lang-menu.is-portal')).toBeNull();
+
+    const pythonOption = div.querySelector(
+      '.code-block-toolbar__lang-option[data-value="python"]',
+    ) as HTMLElement;
+    pythonOption.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    expect(editor.getJSON().content?.[0]?.attrs?.language).toBe('javascript');
+
+    const copyButton = div.querySelector('.code-block-toolbar__button') as HTMLButtonElement;
+    copyButton.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith('const x = 1');
+    });
+
+    editor.setEditable(true);
+    expect(code.getAttribute('contenteditable')).not.toBe('false');
+
+    editor.destroy();
+    div.remove();
+  });
+
   it('uses plain text label when language is empty', () => {
     const div = document.createElement('div');
     document.body.appendChild(div);

@@ -20,6 +20,7 @@ import { positionFloatingMenu } from '../utils/floatingMenuPosition';
 import {
   enterPreviewMermaidFromKey,
   previewMermaidSourcesIfCaretLeft,
+  syncMermaidEditableSurfaces,
   MermaidNodeView,
   type MermaidCodeBlockOptions,
 } from './mermaidCodeBlock';
@@ -239,10 +240,21 @@ export function createCodeBlockEnterPlugin() {
   });
 }
 
-function ensurePlainTextContentEditable(element: HTMLElement): void {
-  // 阻止浏览器把 <html> 等输入解析成真实 DOM 标签（Chromium 支持）
-  if (element.contentEditable !== 'plaintext-only') {
-    element.contentEditable = 'plaintext-only';
+const activeCodeBlockToolbarNodeViews = new Set<CodeBlockToolbarNodeView>();
+
+function syncCodeBlockEditableSurfaces(): void {
+  for (const nodeView of activeCodeBlockToolbarNodeViews) {
+    if (!nodeView.destroyed) {
+      nodeView.syncEditable();
+    }
+  }
+}
+
+/** 可编辑时用 plaintext-only，避免浏览器把 <html> 等解析成标签；只读时关掉这块独立输入区。 */
+function syncCodeContentEditable(element: HTMLElement, editable: boolean): void {
+  const next = editable ? 'plaintext-only' : 'false';
+  if (element.getAttribute('contenteditable') !== next) {
+    element.setAttribute('contenteditable', next);
   }
 }
 
@@ -335,6 +347,9 @@ export class CodeBlockToolbarNodeView implements NodeView {
     this.languageTrigger.addEventListener('mousedown', (event) => {
       event.preventDefault();
       event.stopPropagation();
+      if (!this.view.editable) {
+        return;
+      }
       this.toggleLanguageMenu();
     });
 
@@ -370,9 +385,10 @@ export class CodeBlockToolbarNodeView implements NodeView {
     this.contentDOM = document.createElement('code');
     this.syncLanguageClass(node.attrs.language);
     this.contentDOM.spellcheck = false;
-    ensurePlainTextContentEditable(this.contentDOM);
     sourceDom.appendChild(this.contentDOM);
     this.dom.appendChild(sourceDom);
+    activeCodeBlockToolbarNodeViews.add(this);
+    this.syncEditable();
   }
 
   update(node: ProseMirrorNode): boolean {
@@ -380,7 +396,7 @@ export class CodeBlockToolbarNodeView implements NodeView {
     this.node = node;
     this.syncLanguagePicker(node.attrs.language);
     this.syncLanguageClass(node.attrs.language);
-    ensurePlainTextContentEditable(this.contentDOM);
+    this.syncEditable();
     return true;
   }
 
@@ -413,8 +429,16 @@ export class CodeBlockToolbarNodeView implements NodeView {
     );
   }
 
+  syncEditable(): void {
+    syncCodeContentEditable(this.contentDOM, this.view.editable);
+    if (!this.view.editable) {
+      this.closeLanguageMenu();
+    }
+  }
+
   destroy(): void {
     this.destroyed = true;
+    activeCodeBlockToolbarNodeViews.delete(this);
     this.closeLanguageMenu();
     if (this.documentClickHandler) {
       document.removeEventListener('mousedown', this.documentClickHandler);
@@ -578,6 +602,8 @@ export class CodeBlockToolbarNodeView implements NodeView {
   }
 
   private setLanguage(language: string): void {
+    if (!this.view.editable) return;
+
     const pos = this.getPos();
     if (pos == null) return;
 
@@ -594,6 +620,7 @@ export class CodeBlockToolbarNodeView implements NodeView {
   }
 
   private focusSource(): void {
+    if (!this.view.editable) return;
     focusProseMirrorNodeEnd(this.view, this.node, this.getPos);
   }
 
@@ -670,8 +697,13 @@ export const CodeBlockToolbar = Extension.create<CodeBlockToolbarOptions>({
             previewMermaidSourcesIfCaretLeft();
           };
           editorView.dom.addEventListener('blur', onBlur);
+          const syncSurfaces = () => {
+            syncCodeBlockEditableSurfaces();
+            syncMermaidEditableSurfaces();
+          };
           return {
             update(view, prev) {
+              syncSurfaces();
               if (!prev || view.state.selection.eq(prev.selection)) return;
               previewMermaidSourcesIfCaretLeft();
             },

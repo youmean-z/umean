@@ -1,6 +1,6 @@
 {
   "name": "umean",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "TipTap WYSIWYG editor core — Web, Electron & TenTap",
   "type": "module",
   "main": "./dist/index.js",

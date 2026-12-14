@@ -123,6 +123,7 @@ class BlockMathNodeView implements NodeView {
     this.sourceArea.placeholder = this.messages.blockMathPlaceholder;
     this.sourceArea.value = node.attrs.latex ?? '';
     this.sourceArea.addEventListener('input', () => {
+      if (!this.view.editable) return;
       this.resizeSourceArea();
       this.commitLatex(this.sourceArea.value);
     });
@@ -145,6 +146,7 @@ class BlockMathNodeView implements NodeView {
 
     activeBlockMathNodeViews.add(this);
     this.syncMode();
+    this.syncEditable();
 
     queueMicrotask(() => {
       if (this.destroyed || !this.dom.isConnected) return;
@@ -202,7 +204,23 @@ class BlockMathNodeView implements NodeView {
     }
   }
 
+  syncEditable(): void {
+    this.sourceArea.readOnly = !this.view.editable;
+  }
+
   enterEditMode(): void {
+    this.syncEditable();
+    if (!this.view.editable) {
+      this.holdingEdit = false;
+      if (this.isPreview) {
+        this.isPreview = false;
+        this.sourceArea.value = String(this.node.attrs.latex ?? '');
+        this.syncMode();
+        this.resizeSourceArea();
+      }
+      return;
+    }
+
     this.holdingEdit = true;
     const focus = () => {
       if (this.destroyed || this.isPreview || !this.dom.isConnected) return;
@@ -235,7 +253,9 @@ class BlockMathNodeView implements NodeView {
   private enterPreviewMode(placeCaret = true): void {
     if (this.isPreview) return;
 
-    this.commitLatex(this.sourceArea.value);
+    if (this.view.editable) {
+      this.commitLatex(this.sourceArea.value);
+    }
     this.isPreview = true;
     this.syncMode();
     this.renderPreview();
@@ -248,6 +268,7 @@ class BlockMathNodeView implements NodeView {
 
   /** 源码框失焦且焦点不在本块工具栏上时切回图形，不把光标拉回编辑器。 */
   private previewWhenCaretLeaves(): void {
+    if (!this.view.editable) return;
     queueMicrotask(() => {
       if (this.destroyed || this.isPreview || this.holdingEdit) return;
       if (this.caretInSource()) return;
@@ -268,6 +289,7 @@ class BlockMathNodeView implements NodeView {
   }
 
   private commitLatex(latex: string): void {
+    if (!this.view.editable) return;
     if (latex === this.node.attrs.latex) return;
 
     const pos = this.getPos();
@@ -301,6 +323,7 @@ class BlockMathNodeView implements NodeView {
   /** 上下键从相邻块进入源码；测试与键盘插件使用。 */
   focusSourceEdge(edge: 'start' | 'end'): void {
     this.enterEditMode();
+    if (!this.view.editable) return;
     const offset = edge === 'start' ? 0 : this.sourceArea.value.length;
     const place = () => {
       if (this.destroyed || this.isPreview || !this.dom.isConnected) return;
@@ -330,6 +353,7 @@ class BlockMathNodeView implements NodeView {
   }
 
   private handleSourceBeforeInput(event: Event): void {
+    if (!this.view.editable) return;
     const inputEvent = event as InputEvent;
     if (
       inputEvent.inputType !== 'insertParagraph' &&
@@ -344,6 +368,7 @@ class BlockMathNodeView implements NodeView {
   }
 
   private handleSourceKeyDown(event: KeyboardEvent): void {
+    if (!this.view.editable) return;
     if (event.isComposing || event.metaKey || event.ctrlKey || event.altKey) {
       return;
     }
@@ -488,6 +513,7 @@ class BlockMathNodeView implements NodeView {
   }
 
   private focusSource(): void {
+    if (!this.view.editable) return;
     if (this.isPreview) {
       this.enterEditMode();
       return;
@@ -566,6 +592,16 @@ export const BlockMathWithNodeView = BlockMath.extend<BlockMathNodeViewOptions>(
     return [
       ...parent,
       new Plugin({
+        view() {
+          const sync = () => {
+            for (const nodeView of activeBlockMathNodeViews) {
+              if (!nodeView.destroyed) {
+                nodeView.syncEditable();
+              }
+            }
+          };
+          return { update: sync };
+        },
         props: {
           handleKeyDown(view, event) {
             return enterBlockMathFromKey(view, event);

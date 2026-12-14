@@ -65,6 +65,15 @@ export function resetMermaidNodeViewsForTests(): void {
   activeMermaidNodeViews.clear();
 }
 
+/** 只读开关不走 NodeView.update，由插件 view.update 调用。 */
+export function syncMermaidEditableSurfaces(): void {
+  for (const nodeView of activeMermaidNodeViews) {
+    if (!nodeView.destroyed) {
+      nodeView.syncEditable();
+    }
+  }
+}
+
 /**
  * 为 language=mermaid 的 codeBlock 创建 NodeView：
  * - 工具栏「图表 / 源码」切换预览与源码编辑，右侧复制按钮
@@ -124,6 +133,7 @@ export class MermaidNodeView implements NodeView {
     this.contentDOM = document.createElement('code');
     this.contentDOM.className = 'language-mermaid';
     this.contentDOM.spellcheck = false;
+    this.syncEditable();
     sourceDom.appendChild(this.contentDOM);
     this.dom.appendChild(sourceDom);
 
@@ -202,11 +212,25 @@ export class MermaidNodeView implements NodeView {
     return false;
   }
 
-  /** 源码里的光标没了就回到图表，不移动当前选区。 */
+  /** 源码里的光标没了就回到图表，不移动当前选区。只读时留在源码。 */
   previewIfCaretLeft(): void {
+    if (!this.view.editable) return;
     if (this.destroyed || this.isPreview || this.holdingEdit || !this.watchCaretLoss) return;
     if (this.caretStillInSource()) return;
     this.enterPreviewMode(false);
+  }
+
+  syncEditable(): void {
+    if (!this.view.editable) {
+      if (this.contentDOM.getAttribute('contenteditable') !== 'false') {
+        this.contentDOM.setAttribute('contenteditable', 'false');
+      }
+      return;
+    }
+
+    if (this.contentDOM.hasAttribute('contenteditable')) {
+      this.contentDOM.removeAttribute('contenteditable');
+    }
   }
 
   destroy(): void {
@@ -265,6 +289,18 @@ export class MermaidNodeView implements NodeView {
   }
 
   enterEditMode(edge: 'start' | 'end' = 'end'): void {
+    this.syncEditable();
+    if (!this.view.editable) {
+      this.watchCaretLoss = false;
+      this.holdingEdit = false;
+      if (!this.isPreview) {
+        return;
+      }
+      this.isPreview = false;
+      this.syncMode();
+      return;
+    }
+
     this.watchCaretLoss = true;
     this.holdingEdit = true;
     const focus = () => {
@@ -331,6 +367,7 @@ export class MermaidNodeView implements NodeView {
   }
 
   private focusSource(edge: 'start' | 'end' = 'end'): void {
+    if (!this.view.editable) return;
     focusProseMirrorNodeEnd(this.view, this.node, this.getPos, edge);
   }
 

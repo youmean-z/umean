@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.4.3
+
+### Fixed
+
+- Readonly no longer inserts a paragraph from a block gap, changes a code block language, drags a block, or pastes or drops an image. A code block is not a separate editing host while readonly.
+- Mermaid and block math can still switch to source while readonly, but the source cannot be edited. Copy stays available.
+
 ## 0.4.2
 
 ### Added

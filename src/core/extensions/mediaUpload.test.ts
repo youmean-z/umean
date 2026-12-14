@@ -101,6 +101,41 @@ describe('MediaUpload', () => {
     });
   });
 
+  it('ignores image paste and drop while readonly', () => {
+    const onImageUpload = vi.fn(async () => 'https://uploaded.example/a.png');
+
+    editor = new Editor({
+      element,
+      extensions: createDefaultExtensions({
+        upload: { onImageUpload },
+      }),
+      content: '<p></p>',
+    });
+    editor.setEditable(false);
+
+    const file = new File(['fake'], 'shot.png', { type: 'image/png' });
+    const clipboardData = {
+      files: [file],
+      items: [],
+      types: ['Files'],
+      getData: () => '',
+    } as unknown as DataTransfer;
+    const paste = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(paste, 'clipboardData', { value: clipboardData });
+    const pasted = editor.view.someProp('handlePaste', (handler) =>
+      handler(editor.view, paste as ClipboardEvent, editor.state.selection.content()),
+    );
+    expect(pasted).toBeFalsy();
+
+    const drop = new DragEvent('drop', { bubbles: true, cancelable: true });
+    Object.defineProperty(drop, 'dataTransfer', { value: clipboardData });
+    const dropped = editor.view.someProp('handleDrop', (handler) =>
+      handler(editor.view, drop, editor.state.selection.content(), false),
+    );
+    expect(dropped).toBeFalsy();
+    expect(onImageUpload).not.toHaveBeenCalled();
+  });
+
   it('wires slash image to upload when onRequest not provided', () => {
     const onImageUpload = vi.fn(async () => 'https://from-slash.png');
     const exts = createDefaultExtensions({

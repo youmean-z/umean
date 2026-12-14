@@ -754,6 +754,57 @@ describe('BlockMathNodeView', () => {
     div.remove();
   });
 
+  it('shows block math source while readonly without writing latex', async () => {
+    const { editor, div } = createMathEditor({
+      type: 'doc',
+      content: [
+        {
+          type: 'blockMath',
+          attrs: { latex: 'E=mc^2' },
+        },
+      ],
+    });
+
+    await flushMicrotasks();
+    await flushMicrotasks();
+
+    editor.setEditable(false);
+    const nodeview = div.querySelector('.block-math-nodeview') as HTMLElement;
+    expect(nodeview.classList.contains('block-math-nodeview--preview')).toBe(true);
+
+    const sourceButton = Array.from(
+      div.querySelectorAll('.block-math-toolbar__button'),
+    ).find((button) => button.textContent === '源码');
+    const previewButton = Array.from(
+      div.querySelectorAll('.block-math-toolbar__button'),
+    ).find((button) => button.textContent === '公式');
+
+    sourceButton?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => resolve(undefined));
+    });
+
+    expect(nodeview.classList.contains('block-math-nodeview--edit')).toBe(true);
+    const source = div.querySelector('.block-math-source') as HTMLTextAreaElement;
+    expect(source.readOnly).toBe(true);
+
+    source.value = 'x^2';
+    source.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(editor.state.doc.firstChild?.attrs.latex).toBe('E=mc^2');
+
+    previewButton?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    expect(nodeview.classList.contains('block-math-nodeview--preview')).toBe(true);
+    expect(editor.state.doc.firstChild?.attrs.latex).toBe('E=mc^2');
+
+    editor.setEditable(true);
+    sourceButton?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await flushMicrotasks();
+    expect(source.readOnly).toBe(false);
+
+    editor.destroy();
+    div.remove();
+  });
+
   describe('copy button', () => {
     let writeText: ReturnType<typeof vi.fn>;
 

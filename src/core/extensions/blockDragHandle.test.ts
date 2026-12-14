@@ -46,6 +46,27 @@ describe('BlockDragHandle', () => {
     expect(handles[0].hasAttribute('data-drag-handle')).toBe(true);
   });
 
+  it('hides drag handles and ignores drops while readonly', () => {
+    editor.setEditable(false);
+    const handles = Array.from(
+      editor.view.dom.querySelectorAll<HTMLElement>('.umean-drag-handle'),
+    );
+    expect(handles.length).toBe(3);
+    expect(handles.every((handle) => handle.hidden)).toBe(true);
+    expect(handles.every((handle) => handle.draggable === false)).toBe(true);
+
+    const before = editor.getHTML();
+    const drop = new DragEvent('drop', { bubbles: true, cancelable: true });
+    const handled = editor.view.someProp('handleDrop', (handler) =>
+      handler(editor.view, drop, editor.state.selection.content(), false),
+    );
+    expect(handled).toBeFalsy();
+    expect(editor.getHTML()).toBe(before);
+
+    editor.setEditable(true);
+    expect(handles.every((handle) => !handle.hidden && handle.draggable)).toBe(true);
+  });
+
   it('dragstart on handle selects the block as NodeSelection', () => {
     const handle = editor.view.dom.querySelector(
       '.umean-drag-handle',

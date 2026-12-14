@@ -293,10 +293,16 @@ export const TrailingParagraph = Extension.create({
           appendTrailingParagraph(transactions, newState),
         props: {
           handleClick(view, _pos, event) {
+            if (!view.editable) {
+              return false;
+            }
             return placeCaretFromPointer(view, event);
           },
           handleDOMEvents: {
             beforeinput(view, event) {
+              if (!view.editable) {
+                return false;
+              }
               const inputEvent = event as InputEvent;
               if (
                 inputEvent.inputType !== 'insertParagraph' &&
@@ -314,6 +320,9 @@ export const TrailingParagraph = Extension.create({
             },
           },
           handleKeyDown(view, event) {
+            if (!view.editable) {
+              return false;
+            }
             if (event.key !== 'Enter' || event.isComposing || event.defaultPrevented) {
               return false;
             }
