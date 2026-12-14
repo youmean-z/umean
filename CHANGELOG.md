@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.5.0
+
+### Added
+
+- `umean/render` exports `renderDocument`. It turns editor JSON into read-only HTML that uses the same classes as `rich.css`, without loading the editor. Math is KaTeX, code uses the built-in common grammars, and task checkboxes are disabled. Mermaid is source text until `hydrateMermaid` from `umean/render/mermaid` draws it in the browser.
+
 ## 0.4.3
 
 ### Fixed

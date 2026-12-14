@@ -100,6 +100,17 @@ const json = markdownToJSON('# Hello');
 const html = jsonToHTML(json);
 ```
 
+## 只读 HTML
+
+```ts
+import { renderDocument } from 'umean/render';
+import 'umean/styles/rich.css';
+import 'katex/dist/katex.min.css';
+
+// json 是编辑器文档，例如上一节的 markdownToJSON 结果
+const html = renderDocument(json);
+```
+
 ## 样式
 
 ```ts

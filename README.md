@@ -98,6 +98,17 @@ const json = markdownToJSON('# Hello');
 const html = jsonToHTML(json);
 ```
 
+## Read-only HTML
+
+```ts
+import { renderDocument } from 'umean/render';
+import 'umean/styles/rich.css';
+import 'katex/dist/katex.min.css';
+
+// json is an editor document, such as the markdownToJSON result above
+const html = renderDocument(json);
+```
+
 ## Styles
 
 ```ts

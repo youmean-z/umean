@@ -1,10 +1,13 @@
 import { defineConfig } from 'rolldown';
 
 export default defineConfig({
-  input: 'test/main.ts',
+  input: {
+    main: 'test/main.ts',
+    render: 'test/render.ts',
+  },
   output: {
     dir: 'test/dist',
     format: 'esm',
-    entryFileNames: 'main.js',
+    entryFileNames: '[name].js',
   },
 });

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.5.0
+
+### 新增
+
+- `umean/render` 导出 `renderDocument`。把编辑器 JSON 转成只读 HTML，class 与 `rich.css` 一致，不加载编辑器。公式用 KaTeX，代码用内置 common 语法表。任务勾选框是禁用的。Mermaid 先输出源码，`umean/render/mermaid` 的 `hydrateMermaid` 在浏览器里再动态画成图。
+
 ## 0.4.3
 
 ### 修复

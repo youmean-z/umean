@@ -10,6 +10,7 @@
 |------|------|
 | `umean` / `umean/web` | `createEditor`、`EditorCore` |
 | `umean/core` | 无头转换、扩展、动作 ID、类型 |
+| `umean/render` | `renderDocument`：只读 HTML，不加载编辑器 |
 | `umean/tentap` | `createTenTapBridges` |
 | `umean/tentap/toolbar` | `UmeanTenTapToolbar`（源码，需 `react` / `react-native`） |
 | `umean/tentap/editor-html` | `editorHtml`、`createTenTapEditorHtml({ theme })` |
@@ -19,7 +20,17 @@
 ```ts
 import { createEditor } from 'umean/web';
 import { markdownToJSON, jsonToMarkdown } from 'umean/core';
+import { renderDocument } from 'umean/render';
+import 'umean/styles/rich.css';
+import 'katex/dist/katex.min.css';
+
+const html = renderDocument({
+  type: 'doc',
+  content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hello' }] }],
+});
 ```
+
+`renderDocument` 外层是 `div.umean-editor > div.ProseMirror`。公式已经是 KaTeX HTML，代码块带 `hljs-*` class（配色另引 highlight.js 主题）。任务勾选框带 `disabled`。`language: mermaid` 先是源码；浏览器里再调用 `hydrateMermaid`（从 `umean/render/mermaid` 引入）才会动态加载 mermaid 并画成 SVG。`locale: 'en'` 切换提示块标签。
 
 ## `createEditor(options): EditorCore`
 

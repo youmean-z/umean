@@ -1,6 +1,6 @@
 {
   "name": "umean",
-  "version": "0.4.3",
+  "version": "0.5.0",
   "description": "TipTap WYSIWYG editor core — Web, Electron & TenTap",
   "type": "module",
   "main": "./dist/index.js",
@@ -13,6 +13,14 @@
     "./core": {
       "types": "./dist/core/index.d.ts",
       "import": "./dist/core/index.js"
+    },
+    "./render": {
+      "types": "./dist/render/index.d.ts",
+      "import": "./dist/render/index.js"
+    },
+    "./render/mermaid": {
+      "types": "./dist/render/mermaid.d.ts",
+      "import": "./dist/render/mermaid.js"
     },
     "./web": {
       "types": "./dist/web/index.d.ts",
