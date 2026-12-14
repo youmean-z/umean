@@ -1,6 +1,6 @@
 {
   "name": "umean",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "TipTap WYSIWYG editor core — Web, Electron & TenTap",
   "type": "module",
   "main": "./dist/index.js",
@@ -78,11 +78,13 @@
   "license": "MIT",
   "dependencies": {
     "@tiptap/core": "^3.0.0",
+    "@tiptap/extension-blockquote": "^3.27.3",
     "@tiptap/extension-code-block-lowlight": "^3.27.3",
-    "@tiptap/extension-image": "^3.27.3",
     "@tiptap/extension-highlight": "^3.27.3",
     "@tiptap/extension-horizontal-rule": "^3.27.3",
+    "@tiptap/extension-image": "^3.27.3",
     "@tiptap/extension-link": "^3.27.3",
+    "@tiptap/extension-list": "^3.27.3",
     "@tiptap/extension-mathematics": "^3.27.3",
     "@tiptap/extension-placeholder": "^3.27.3",
     "@tiptap/extension-table": "^3.27.3",

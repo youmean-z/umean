@@ -94,8 +94,15 @@ export type {
   MathOptions,
   MermaidOptions,
   TransformOptions,
+  CodeBlockLanguageChoice,
   CodeBlockLanguageDefinition,
   CodeBlockLanguageInput,
   Editor,
   JSONContent,
+} from '../core/index';
+
+export {
+  COMMON_CODE_BLOCK_LANGUAGES,
+  COMMON_CODE_BLOCK_LANGUAGE_IDS,
+  DEFAULT_CODE_BLOCK_LANGUAGES,
 } from '../core/index';

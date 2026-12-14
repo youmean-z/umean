@@ -46,7 +46,11 @@ export interface MermaidOptions {
   theme?: 'default' | 'base' | 'dark' | 'forest' | 'neutral' | null;
 }
 
-export type { CodeBlockLanguageDefinition, CodeBlockLanguageInput } from './utils/codeBlockLanguages';
+export type {
+  CodeBlockLanguageChoice,
+  CodeBlockLanguageDefinition,
+  CodeBlockLanguageInput,
+} from './utils/codeBlockLanguages';
 
 export interface RichExtensionsOptions {
   image?: Partial<ImageOptions> | false;
@@ -68,8 +72,9 @@ export interface RichExtensionsOptions {
   codeBlockLowlight?: Partial<CodeBlockLowlightOptions> | false;
   /**
    * 代码块语言与高亮 grammar 配置。
-   * 支持简写（如 `'js'`）或完整对象（含 `grammar`、`aliases`、`label`、`highlight`）。
-   * 未配置时默认：javascript / typescript / xml(html) / css / markdown。
+   * 支持简写（如 `'js'` / `'python'`）或完整对象（含 `grammar`、`aliases`、`label`、`highlight`）。
+   * 未配置（`null`/`undefined`）时默认：javascript / typescript / xml(html) / css / markdown。
+   * 传 `[]` 表示不注册任何高亮语言。common 全表见 `COMMON_CODE_BLOCK_LANGUAGES`。
    */
   codeBlockLanguages?: CodeBlockLanguageInput[];
   /** 普通代码块顶栏（语言下拉、复制），默认启用 */

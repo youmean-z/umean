@@ -120,10 +120,13 @@ export {
 } from './utils/transform';
 export { getSharedLowlight, createCodeBlockLowlight } from './utils/lowlight';
 export {
+  COMMON_CODE_BLOCK_LANGUAGES,
+  COMMON_CODE_BLOCK_LANGUAGE_IDS,
   DEFAULT_CODE_BLOCK_LANGUAGES,
   resolveCodeBlockLanguageConfig,
   resolveCodeBlockLanguageId,
   findResolvedCodeBlockLanguage,
+  type CodeBlockLanguageChoice,
   type CodeBlockLanguageDefinition,
   type CodeBlockLanguageInput,
   type CodeBlockLanguageConfig,

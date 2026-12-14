@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.4.2
+
+### Added
+
+- Built-in code-block grammars aligned with lowlight `common` (no `plaintext`; plain text still uses `text`).
+- Exports `COMMON_CODE_BLOCK_LANGUAGES` and `COMMON_CODE_BLOCK_LANGUAGE_IDS` for host settings UIs.
+- String ids such as `'python'` / `'py'` resolve and register the matching grammar so Web and TenTap only need to pass ids.
+
+### Changed
+
+- `resolveCodeBlockLanguageConfig([])` registers no highlight languages; only `null` / `undefined` fall back to the default five (js / ts / html / css / markdown).
+
 ## 0.4.1
 
 ### Added

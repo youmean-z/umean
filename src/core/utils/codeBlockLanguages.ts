@@ -1,9 +1,40 @@
 import type { LanguageFn } from 'highlight.js';
+import arduino from 'highlight.js/lib/languages/arduino';
+import bash from 'highlight.js/lib/languages/bash';
+import c from 'highlight.js/lib/languages/c';
+import cpp from 'highlight.js/lib/languages/cpp';
+import csharp from 'highlight.js/lib/languages/csharp';
 import css from 'highlight.js/lib/languages/css';
+import diff from 'highlight.js/lib/languages/diff';
+import go from 'highlight.js/lib/languages/go';
+import graphql from 'highlight.js/lib/languages/graphql';
+import ini from 'highlight.js/lib/languages/ini';
+import java from 'highlight.js/lib/languages/java';
 import javascript from 'highlight.js/lib/languages/javascript';
+import json from 'highlight.js/lib/languages/json';
+import kotlin from 'highlight.js/lib/languages/kotlin';
+import less from 'highlight.js/lib/languages/less';
+import lua from 'highlight.js/lib/languages/lua';
+import makefile from 'highlight.js/lib/languages/makefile';
 import markdown from 'highlight.js/lib/languages/markdown';
+import objectivec from 'highlight.js/lib/languages/objectivec';
+import perl from 'highlight.js/lib/languages/perl';
+import php from 'highlight.js/lib/languages/php';
+import phpTemplate from 'highlight.js/lib/languages/php-template';
+import python from 'highlight.js/lib/languages/python';
+import pythonRepl from 'highlight.js/lib/languages/python-repl';
+import r from 'highlight.js/lib/languages/r';
+import ruby from 'highlight.js/lib/languages/ruby';
+import rust from 'highlight.js/lib/languages/rust';
+import scss from 'highlight.js/lib/languages/scss';
+import shell from 'highlight.js/lib/languages/shell';
+import sql from 'highlight.js/lib/languages/sql';
+import swift from 'highlight.js/lib/languages/swift';
 import typescript from 'highlight.js/lib/languages/typescript';
+import vbnet from 'highlight.js/lib/languages/vbnet';
+import wasm from 'highlight.js/lib/languages/wasm';
 import xml from 'highlight.js/lib/languages/xml';
+import yaml from 'highlight.js/lib/languages/yaml';
 import { createLowlight } from 'lowlight';
 
 /** 单个代码块语言定义（外部可注入 grammar） */
@@ -35,44 +66,54 @@ export interface CodeBlockLanguageConfig {
   defaultLanguageId: string;
 }
 
+/** 宿主设置 UI 用的轻量语言项（无 grammar） */
+export interface CodeBlockLanguageChoice {
+  id: string;
+  label: string;
+  aliases: string[];
+}
+
 export type CodeBlockLanguageInput =
   | string
   | CodeBlockLanguageDefinition;
 
-const BUILTIN_LANGUAGE_PRESETS: Record<
-  string,
-  Pick<CodeBlockLanguageDefinition, 'id' | 'aliases' | 'label'>
-> = {
-  js: { id: 'javascript', aliases: ['js'], label: 'JavaScript' },
-  javascript: { id: 'javascript', aliases: ['js'], label: 'JavaScript' },
-  ts: { id: 'typescript', aliases: ['ts'], label: 'TypeScript' },
-  typescript: { id: 'typescript', aliases: ['ts'], label: 'TypeScript' },
-  html: { id: 'xml', aliases: ['html'], label: 'HTML' },
-  xml: { id: 'xml', aliases: ['html'], label: 'HTML' },
-  css: { id: 'css', label: 'CSS' },
-  md: { id: 'markdown', aliases: ['md'], label: 'Markdown' },
-  markdown: { id: 'markdown', aliases: ['md'], label: 'Markdown' },
-};
+type BuiltinPreset = Pick<
+  CodeBlockLanguageDefinition,
+  'id' | 'aliases' | 'label'
+>;
 
-/** 未传配置时的默认语言（js / ts / html / css / markdown） */
-export const DEFAULT_CODE_BLOCK_LANGUAGES: CodeBlockLanguageDefinition[] = [
+/**
+ * 与 lowlight/lib/common 对齐的 grammar 注册表（不含 plaintext；
+ * 纯文本继续用 attrs.language = text）。
+ */
+export const COMMON_CODE_BLOCK_LANGUAGES: CodeBlockLanguageDefinition[] = [
   {
-    id: 'javascript',
-    grammar: javascript,
-    aliases: ['js'],
-    label: 'JavaScript',
+    id: 'arduino',
+    grammar: arduino,
+    label: 'Arduino',
   },
   {
-    id: 'typescript',
-    grammar: typescript,
-    aliases: ['ts'],
-    label: 'TypeScript',
+    id: 'bash',
+    grammar: bash,
+    aliases: ['sh', 'zsh'],
+    label: 'Bash',
   },
   {
-    id: 'xml',
-    grammar: xml,
-    aliases: ['html'],
-    label: 'HTML',
+    id: 'c',
+    grammar: c,
+    label: 'C',
+  },
+  {
+    id: 'cpp',
+    grammar: cpp,
+    aliases: ['c++'],
+    label: 'C++',
+  },
+  {
+    id: 'csharp',
+    grammar: csharp,
+    aliases: ['cs', 'c#'],
+    label: 'C#',
   },
   {
     id: 'css',
@@ -80,21 +121,221 @@ export const DEFAULT_CODE_BLOCK_LANGUAGES: CodeBlockLanguageDefinition[] = [
     label: 'CSS',
   },
   {
+    id: 'diff',
+    grammar: diff,
+    aliases: ['patch'],
+    label: 'Diff',
+  },
+  {
+    id: 'go',
+    grammar: go,
+    aliases: ['golang'],
+    label: 'Go',
+  },
+  {
+    id: 'graphql',
+    grammar: graphql,
+    aliases: ['gql'],
+    label: 'GraphQL',
+  },
+  {
+    id: 'ini',
+    grammar: ini,
+    aliases: ['toml'],
+    label: 'INI',
+  },
+  {
+    id: 'java',
+    grammar: java,
+    label: 'Java',
+  },
+  {
+    id: 'javascript',
+    grammar: javascript,
+    aliases: ['js', 'jsx'],
+    label: 'JavaScript',
+  },
+  {
+    id: 'json',
+    grammar: json,
+    label: 'JSON',
+  },
+  {
+    id: 'kotlin',
+    grammar: kotlin,
+    aliases: ['kt'],
+    label: 'Kotlin',
+  },
+  {
+    id: 'less',
+    grammar: less,
+    label: 'Less',
+  },
+  {
+    id: 'lua',
+    grammar: lua,
+    label: 'Lua',
+  },
+  {
+    id: 'makefile',
+    grammar: makefile,
+    aliases: ['make', 'mk'],
+    label: 'Makefile',
+  },
+  {
     id: 'markdown',
     grammar: markdown,
     aliases: ['md'],
     label: 'Markdown',
   },
+  {
+    id: 'objectivec',
+    grammar: objectivec,
+    aliases: ['objc'],
+    label: 'Objective-C',
+  },
+  {
+    id: 'perl',
+    grammar: perl,
+    aliases: ['pl'],
+    label: 'Perl',
+  },
+  {
+    id: 'php',
+    grammar: php,
+    label: 'PHP',
+  },
+  {
+    id: 'php-template',
+    grammar: phpTemplate,
+    label: 'PHP Template',
+  },
+  {
+    id: 'python',
+    grammar: python,
+    aliases: ['py'],
+    label: 'Python',
+  },
+  {
+    id: 'python-repl',
+    grammar: pythonRepl,
+    aliases: ['pycon'],
+    label: 'Python REPL',
+  },
+  {
+    id: 'r',
+    grammar: r,
+    label: 'R',
+  },
+  {
+    id: 'ruby',
+    grammar: ruby,
+    aliases: ['rb'],
+    label: 'Ruby',
+  },
+  {
+    id: 'rust',
+    grammar: rust,
+    aliases: ['rs'],
+    label: 'Rust',
+  },
+  {
+    id: 'scss',
+    grammar: scss,
+    label: 'SCSS',
+  },
+  {
+    id: 'shell',
+    grammar: shell,
+    aliases: ['console'],
+    label: 'Shell Session',
+  },
+  {
+    id: 'sql',
+    grammar: sql,
+    label: 'SQL',
+  },
+  {
+    id: 'swift',
+    grammar: swift,
+    label: 'Swift',
+  },
+  {
+    id: 'typescript',
+    grammar: typescript,
+    aliases: ['ts', 'tsx'],
+    label: 'TypeScript',
+  },
+  {
+    id: 'vbnet',
+    grammar: vbnet,
+    aliases: ['vb'],
+    label: 'VB.NET',
+  },
+  {
+    id: 'wasm',
+    grammar: wasm,
+    label: 'WebAssembly',
+  },
+  {
+    id: 'xml',
+    grammar: xml,
+    aliases: ['html', 'xhtml', 'rss', 'atom', 'svg'],
+    label: 'HTML',
+  },
+  {
+    id: 'yaml',
+    grammar: yaml,
+    aliases: ['yml'],
+    label: 'YAML',
+  },
 ];
 
-const FALLBACK_LABELS: Record<string, string> = {
-  text: 'Plain Text',
-  javascript: 'JavaScript',
-  typescript: 'TypeScript',
-  xml: 'HTML',
-  css: 'CSS',
-  markdown: 'Markdown',
-};
+/** 供宿主设置 UI：common 语言 id / label / aliases（无 grammar） */
+export const COMMON_CODE_BLOCK_LANGUAGE_IDS: CodeBlockLanguageChoice[] =
+  COMMON_CODE_BLOCK_LANGUAGES.map((item) => ({
+    id: item.id,
+    label: item.label ?? item.id,
+    aliases: item.aliases ?? [],
+  }));
+
+const COMMON_BY_ID = new Map(
+  COMMON_CODE_BLOCK_LANGUAGES.map((item) => [item.id, item]),
+);
+
+const BUILTIN_LANGUAGE_PRESETS: Record<string, BuiltinPreset> = (() => {
+  const presets: Record<string, BuiltinPreset> = {};
+
+  for (const item of COMMON_CODE_BLOCK_LANGUAGES) {
+    const meta: BuiltinPreset = {
+      id: item.id,
+      aliases: item.aliases,
+      label: item.label,
+    };
+    presets[item.id.toLowerCase()] = meta;
+    for (const alias of item.aliases ?? []) {
+      presets[alias.toLowerCase()] = meta;
+    }
+  }
+
+  return presets;
+})();
+
+/** 未传配置时的默认语言（js / ts / html / css / markdown） */
+export const DEFAULT_CODE_BLOCK_LANGUAGES: CodeBlockLanguageDefinition[] = [
+  COMMON_BY_ID.get('javascript')!,
+  COMMON_BY_ID.get('typescript')!,
+  COMMON_BY_ID.get('xml')!,
+  COMMON_BY_ID.get('css')!,
+  COMMON_BY_ID.get('markdown')!,
+];
+
+const FALLBACK_LABELS: Record<string, string> = Object.fromEntries(
+  COMMON_CODE_BLOCK_LANGUAGES.map((item) => [
+    item.id,
+    item.label ?? item.id,
+  ]),
+);
 
 function formatFallbackLabel(id: string): string {
   return (
@@ -103,23 +344,21 @@ function formatFallbackLabel(id: string): string {
   );
 }
 
-function mergeWithDefaultPreset(
+function mergeWithBuiltinRegistry(
   definition: CodeBlockLanguageDefinition,
 ): CodeBlockLanguageDefinition {
-  const defaultDefinition = DEFAULT_CODE_BLOCK_LANGUAGES.find(
-    (item) => item.id === definition.id,
-  );
+  const builtin = COMMON_BY_ID.get(definition.id);
 
-  if (!defaultDefinition) {
+  if (!builtin) {
     return definition;
   }
 
   return {
-    ...defaultDefinition,
+    ...builtin,
     ...definition,
-    grammar: definition.grammar ?? defaultDefinition.grammar,
-    aliases: definition.aliases ?? defaultDefinition.aliases,
-    label: definition.label ?? defaultDefinition.label,
+    grammar: definition.grammar ?? builtin.grammar,
+    aliases: definition.aliases ?? builtin.aliases,
+    label: definition.label ?? builtin.label,
   };
 }
 
@@ -130,13 +369,13 @@ function normalizeDefinitionInput(
     const key = input.trim().toLowerCase();
     const preset = BUILTIN_LANGUAGE_PRESETS[key];
     if (preset) {
-      return mergeWithDefaultPreset({ ...preset });
+      return mergeWithBuiltinRegistry({ ...preset });
     }
 
-    return mergeWithDefaultPreset({ id: key });
+    return mergeWithBuiltinRegistry({ id: key });
   }
 
-  return mergeWithDefaultPreset({
+  return mergeWithBuiltinRegistry({
     ...input,
     id: input.id.trim(),
     aliases: input.aliases?.map((alias) => alias.trim()).filter(Boolean),
@@ -168,11 +407,12 @@ function resolveLabel(definition: CodeBlockLanguageDefinition): string {
 
 /**
  * 将外部配置解析为下拉列表、别名映射与 lowlight 实例。
+ * `null` / `undefined` → 默认 5 种；`[]` → 不注册任何高亮语言。
  */
 export function resolveCodeBlockLanguageConfig(
   input?: CodeBlockLanguageInput[] | null,
 ): CodeBlockLanguageConfig {
-  const source = input?.length ? input : DEFAULT_CODE_BLOCK_LANGUAGES;
+  const source = input == null ? DEFAULT_CODE_BLOCK_LANGUAGES : input;
   const definitions = source.map(normalizeDefinitionInput);
   const languages: ResolvedCodeBlockLanguage[] = [];
   const aliasToId = new Map<string, string>();

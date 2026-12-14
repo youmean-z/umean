@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.4.2
+
+### 新增
+
+- 内置与 lowlight `common` 对齐的代码块语言 grammar（不含 `plaintext`；纯文本仍用 `text`）。
+- 导出 `COMMON_CODE_BLOCK_LANGUAGES`、`COMMON_CODE_BLOCK_LANGUAGE_IDS`（宿主设置 UI 可用）。
+- 字符串 id（如 `'python'` / `'py'`）可直接解析并注册对应 grammar，PC / TenTap 只需传 id。
+
+### 变更
+
+- `resolveCodeBlockLanguageConfig([])` 表示不注册任何高亮语言；仅 `null` / `undefined` 回退到默认 5 种（js / ts / html / css / markdown）。
+
 ## 0.4.1
 
 ### 新增
