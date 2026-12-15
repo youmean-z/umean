@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.5.1
+
+### Changed
+
+- Editor and read-only images fill the column at 16:9. `object-fit: cover` crops from the center, so the picture is not stretched. Until the image loads, `--umean-image-bg` and a centered image icon hold that box. The TenTap image bridge uses the same rules.
+
 ## 0.5.0
 
 ### Added
