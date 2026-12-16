@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.5.2
+
+### Changed
+
+- Code blocks, math, Mermaid previews, and the code-language menu use a thin scrollbar with a transparent track, matching the slash menu. Light and dark themes use `--umean-slash-thumb`.
+
 ## 0.5.1
 
 ### Changed

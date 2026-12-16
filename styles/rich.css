@@ -298,6 +298,39 @@
   background: var(--umean-slash-thumb-hover);
 }
 
+.umean-editor .ProseMirror pre,
+.umean-editor .ProseMirror .code-block-source,
+.umean-editor .ProseMirror .mermaid-source,
+.umean-editor .ProseMirror .code-block-toolbar__lang-menu,
+.code-block-toolbar__lang-menu.is-portal,
+.umean-editor .ProseMirror .katex-display,
+.umean-editor .ProseMirror .mermaid-preview,
+.umean-editor .ProseMirror .block-math-preview {
+  scrollbar-color: var(--umean-slash-thumb) transparent;
+}
+
+.umean-editor .ProseMirror pre::-webkit-scrollbar-thumb,
+.umean-editor .ProseMirror .code-block-source::-webkit-scrollbar-thumb,
+.umean-editor .ProseMirror .mermaid-source::-webkit-scrollbar-thumb,
+.umean-editor .ProseMirror .code-block-toolbar__lang-menu::-webkit-scrollbar-thumb,
+.code-block-toolbar__lang-menu.is-portal::-webkit-scrollbar-thumb,
+.umean-editor .ProseMirror .katex-display::-webkit-scrollbar-thumb,
+.umean-editor .ProseMirror .mermaid-preview::-webkit-scrollbar-thumb,
+.umean-editor .ProseMirror .block-math-preview::-webkit-scrollbar-thumb {
+  background: var(--umean-slash-thumb);
+}
+
+.umean-editor .ProseMirror pre::-webkit-scrollbar-thumb:hover,
+.umean-editor .ProseMirror .code-block-source::-webkit-scrollbar-thumb:hover,
+.umean-editor .ProseMirror .mermaid-source::-webkit-scrollbar-thumb:hover,
+.umean-editor .ProseMirror .code-block-toolbar__lang-menu::-webkit-scrollbar-thumb:hover,
+.code-block-toolbar__lang-menu.is-portal::-webkit-scrollbar-thumb:hover,
+.umean-editor .ProseMirror .katex-display::-webkit-scrollbar-thumb:hover,
+.umean-editor .ProseMirror .mermaid-preview::-webkit-scrollbar-thumb:hover,
+.umean-editor .ProseMirror .block-math-preview::-webkit-scrollbar-thumb:hover {
+  background: var(--umean-slash-thumb-hover);
+}
+
 .umean-slash-group {
   color: var(--umean-slash-group);
 }

@@ -692,6 +692,75 @@
   display: none;
 }
 
+.umean-editor .ProseMirror pre,
+.umean-editor .ProseMirror .code-block-source,
+.umean-editor .ProseMirror .mermaid-source,
+.umean-editor .ProseMirror .code-block-toolbar__lang-menu,
+.code-block-toolbar__lang-menu.is-portal,
+.umean-editor .ProseMirror .katex-display,
+.umean-editor .ProseMirror .mermaid-preview,
+.umean-editor .ProseMirror .block-math-preview {
+  scrollbar-width: thin;
+  scrollbar-color: #94a3b8 transparent;
+}
+
+.umean-editor .ProseMirror pre::-webkit-scrollbar,
+.umean-editor .ProseMirror .code-block-source::-webkit-scrollbar,
+.umean-editor .ProseMirror .mermaid-source::-webkit-scrollbar,
+.umean-editor .ProseMirror .code-block-toolbar__lang-menu::-webkit-scrollbar,
+.code-block-toolbar__lang-menu.is-portal::-webkit-scrollbar,
+.umean-editor .ProseMirror .katex-display::-webkit-scrollbar,
+.umean-editor .ProseMirror .mermaid-preview::-webkit-scrollbar,
+.umean-editor .ProseMirror .block-math-preview::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.umean-editor .ProseMirror pre::-webkit-scrollbar-track,
+.umean-editor .ProseMirror .code-block-source::-webkit-scrollbar-track,
+.umean-editor .ProseMirror .mermaid-source::-webkit-scrollbar-track,
+.umean-editor .ProseMirror .code-block-toolbar__lang-menu::-webkit-scrollbar-track,
+.code-block-toolbar__lang-menu.is-portal::-webkit-scrollbar-track,
+.umean-editor .ProseMirror .katex-display::-webkit-scrollbar-track,
+.umean-editor .ProseMirror .mermaid-preview::-webkit-scrollbar-track,
+.umean-editor .ProseMirror .block-math-preview::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.umean-editor .ProseMirror pre::-webkit-scrollbar-thumb,
+.umean-editor .ProseMirror .code-block-source::-webkit-scrollbar-thumb,
+.umean-editor .ProseMirror .mermaid-source::-webkit-scrollbar-thumb,
+.umean-editor .ProseMirror .code-block-toolbar__lang-menu::-webkit-scrollbar-thumb,
+.code-block-toolbar__lang-menu.is-portal::-webkit-scrollbar-thumb,
+.umean-editor .ProseMirror .katex-display::-webkit-scrollbar-thumb,
+.umean-editor .ProseMirror .mermaid-preview::-webkit-scrollbar-thumb,
+.umean-editor .ProseMirror .block-math-preview::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 3px;
+}
+
+.umean-editor .ProseMirror pre::-webkit-scrollbar-thumb:hover,
+.umean-editor .ProseMirror .code-block-source::-webkit-scrollbar-thumb:hover,
+.umean-editor .ProseMirror .mermaid-source::-webkit-scrollbar-thumb:hover,
+.umean-editor .ProseMirror .code-block-toolbar__lang-menu::-webkit-scrollbar-thumb:hover,
+.code-block-toolbar__lang-menu.is-portal::-webkit-scrollbar-thumb:hover,
+.umean-editor .ProseMirror .katex-display::-webkit-scrollbar-thumb:hover,
+.umean-editor .ProseMirror .mermaid-preview::-webkit-scrollbar-thumb:hover,
+.umean-editor .ProseMirror .block-math-preview::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+.umean-editor .ProseMirror pre::-webkit-scrollbar-button,
+.umean-editor .ProseMirror .code-block-source::-webkit-scrollbar-button,
+.umean-editor .ProseMirror .mermaid-source::-webkit-scrollbar-button,
+.umean-editor .ProseMirror .code-block-toolbar__lang-menu::-webkit-scrollbar-button,
+.code-block-toolbar__lang-menu.is-portal::-webkit-scrollbar-button,
+.umean-editor .ProseMirror .katex-display::-webkit-scrollbar-button,
+.umean-editor .ProseMirror .mermaid-preview::-webkit-scrollbar-button,
+.umean-editor .ProseMirror .block-math-preview::-webkit-scrollbar-button {
+  display: none;
+}
+
 .umean-slash-group {
   padding: 0.35rem 0.5rem 0.2rem;
   font-size: 0.7rem;
